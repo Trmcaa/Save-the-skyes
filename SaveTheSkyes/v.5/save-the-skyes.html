@@ -1,0 +1,3316 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Viper Freeroam</title>
+    <meta
+      name="claude:search"
+      content="Browser fighter jet flight simulator built with Three.js. Free flight over mountains, sea and clouds with allied AI wingmen, bounty dogfights against AI jets, guns, homing missiles, flares and a cobra maneuver. Detailed cockpit, full HUD, scoreboard with kills and assists."
+    />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Share+Tech+Mono&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #05080d;
+        --ink: #e6f1ff;
+        --dim: #8ea3ba;
+        --hud: #7dff9a;
+        --panel: rgba(6, 11, 18, 0.82);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #05080d;
+        }
+      }
+      :root[data-theme="dark"] {
+        --bg: #05080d;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--bg);
+        overflow: hidden;
+        color: var(--ink);
+        font-family: Bahnschrift, "DIN Alternate", "Segoe UI", Arial, sans-serif;
+      }
+      canvas {
+        display: block;
+      }
+      #h {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      #menu {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(3, 6, 10, 0.55);
+        padding: env(safe-area-inset-top, 0px) 16px
+          env(safe-area-inset-bottom, 0px);
+      }
+      #card {
+        background: var(--panel);
+        border: 1px solid #27384c;
+        border-radius: 6px;
+        padding: 28px 32px;
+        max-width: 560px;
+        width: 100%;
+        max-height: 92vh;
+        overflow: auto;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 34px;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+      }
+      p {
+        margin: 0 0 16px;
+        color: var(--dim);
+        line-height: 1.45;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        margin-bottom: 20px;
+        font-size: 14px;
+      }
+      td {
+        padding: 5px 0;
+        border-bottom: 1px solid #1c2a3a;
+      }
+      td:first-child {
+        color: var(--dim);
+        width: 34%;
+      }
+      button {
+        font: inherit;
+        font-size: 17px;
+        font-weight: 700;
+        background: var(--hud);
+        color: #04140a;
+        border: 0;
+        border-radius: 4px;
+        padding: 12px 28px;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="h"></canvas>
+    <div id="menu">
+      <div id="card">
+        <h1>Viper Freeroam</h1>
+        <p>
+          Open sky with your wingmen. Press K to take a bounty: a one-on-one
+          dogfight with a single enemy. Everyone else leaves you alone.
+        </p>
+        <table>
+          <tr>
+            <td>Pitch</td>
+            <td>W nose down, S pull up</td>
+          </tr>
+          <tr>
+            <td>Roll</td>
+            <td>A / D</td>
+          </tr>
+          <tr>
+            <td>Yaw</td>
+            <td>Q / E or ← / →</td>
+          </tr>
+          <tr>
+            <td>Throttle</td>
+            <td>Left Shift up, Right Shift down (or ↑ / ↓). Afterburner at the top</td>
+          </tr>
+          <tr>
+            <td>Guns</td>
+            <td>Space</td>
+          </tr>
+          <tr>
+            <td>Missile</td>
+            <td>F (keep the bounty target near the center to lock it)</td>
+          </tr>
+          <tr>
+            <td>Flares</td>
+            <td>X (use it when the HUD says NOW)</td>
+          </tr>
+          <tr>
+            <td>Cobra</td>
+            <td>Z (dodges any missile at 3.0 s or less to impact)</td>
+          </tr>
+          <tr>
+            <td>Thrust vectoring</td>
+            <td>
+              ů (or B) toggles it. The nose turns at full speed even when
+              slow, the jet can fly with its nose far off the flight path
+              (cobra, flat turns, somersault) and spins recover instantly.
+              Above 12 g a wing can tear off; with thrust vectoring the limit is a random 13 to 20 g per maneuver, and exceeding it also stalls the nozzles into a spin
+            </td>
+          </tr>
+          <tr>
+            <td>Stall</td>
+            <td>
+              Below about 165 kt the wing no longer carries the jet: the nose
+              drops and you fall. Climbing costs speed, so add throttle or
+              level out. Thrust vectoring cannot save a stalled climb, it only
+              lets you hang nose-up while sliding tail first
+            </td>
+          </tr>
+          <tr>
+            <td>Find a bounty</td>
+            <td>K</td>
+          </tr>
+          <tr>
+            <td>Scoreboard</td>
+            <td>Hold Tab</td>
+          </tr>
+          <tr>
+            <td>Air brake</td>
+            <td>V (hold)</td>
+          </tr>
+          <tr>
+            <td>Camera</td>
+            <td>C chase or cockpit</td>
+          </tr>
+          <tr>
+            <td>Respawn</td>
+            <td>R</td>
+          </tr>
+          <tr>
+            <td>Gamepad</td>
+            <td>
+              Left stick, right stick X yaw, RT guns, RB missile, LB flares, LT
+              brake, Y camera, X cobra, Select bounty, D-pad throttle
+            </td>
+          </tr>
+        </table>
+        <button id="go">Take off</button>
+      </div>
+    </div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+      const T = THREE,
+        ZERO = new T.Vector3(),
+        UP = new T.Vector3(0, 1, 0);
+      const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z),
+        rnd = (a, b) => a + Math.random() * (b - a),
+        cl = (v, a, b) => Math.max(a, Math.min(b, v)),
+        pick = (a) => a[Math.floor(Math.random() * a.length)];
+      const AX = V(1, 0, 0),
+        AY = V(0, 1, 0),
+        AZ = V(0, 0, 1),
+        NM = 1852;
+      /* ---------- terrain function ---------- */
+      const hs = (i, j) => {
+        const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+        return s - Math.floor(s);
+      };
+      const vn = (x, y) => {
+        const i = Math.floor(x),
+          j = Math.floor(y),
+          fx = x - i,
+          fy = y - j,
+          u = fx * fx * (3 - 2 * fx),
+          w = fy * fy * (3 - 2 * fy);
+        return (
+          hs(i, j) * (1 - u) * (1 - w) +
+          hs(i + 1, j) * u * (1 - w) +
+          hs(i, j + 1) * (1 - u) * w +
+          hs(i + 1, j + 1) * u * w
+        );
+      };
+      const H = (x, z) => {
+        let f = 0,
+          a = 0.5,
+          s = 1 / 7000;
+        for (let o = 0; o < 5; o++) {
+          f += a * vn(x * s + o * 17.3, z * s - o * 9.1);
+          a *= 0.5;
+          s *= 2.1;
+        }
+        const r = (f - 0.5) * 4200;
+        return r < 0 ? r * 0.12 : r;
+      };
+      const TH = (x, z) => Math.max(0, H(x, z));
+      const sm = (a, b, x) => {
+        const t = cl((x - a) / (b - a), 0, 1);
+        return t * t * (3 - 2 * t);
+      };
+      const C = [
+        [0.04, 0.16, 0.26],
+        [0.78, 0.72, 0.5],
+        [0.25, 0.44, 0.17],
+        [0.42, 0.37, 0.3],
+        [0.95, 0.97, 1],
+      ];
+      const mix = (a, b, t) => [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+      ];
+      function colr(h, x, z) {
+        const n = vn(x * 0.003, z * 0.003) * 0.3 + 0.8;
+        let c = mix(C[0], C[1], sm(-30, 6, h));
+        c = mix(c, C[2], sm(10, 60, h));
+        c = mix(c, C[3], sm(450, 800, h));
+        c = mix(c, C[4], sm(900, 1050, h));
+        return [c[0] * n, c[1] * n, c[2] * n];
+      }
+      /* ---------- renderer / scene ---------- */
+      const R = new T.WebGLRenderer({
+        antialias: true,
+        powerPreference: "high-performance",
+      });
+      R.setPixelRatio(Math.min(devicePixelRatio, 2));
+      R.setSize(innerWidth, innerHeight);
+      document.body.prepend(R.domElement);
+      const scene = new T.Scene(),
+        cam = new T.PerspectiveCamera(70, innerWidth / innerHeight, 1, 40000);
+      scene.fog = new T.Fog(0xcce0f2, 2500, 11000);
+      const SUN = V(0.5, 0.55, -0.65).normalize();
+      scene.add(new T.HemisphereLight(0xcfe3ff, 0x4a5a3a, 0.85));
+      const dl = new T.DirectionalLight(0xfff1d6, 1.15);
+      dl.position.copy(SUN);
+      scene.add(dl);
+      const sky = new T.Mesh(
+        new T.SphereGeometry(30000, 24, 16),
+        new T.ShaderMaterial({
+          side: T.BackSide,
+          depthWrite: false,
+          fog: false,
+          uniforms: { sun: { value: SUN } },
+          vertexShader:
+            "varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+          fragmentShader:
+            "varying vec3 p;uniform vec3 sun;void main(){vec3 d=normalize(p);float h=clamp(d.y,0.,1.);vec3 c=mix(vec3(.8,.878,.949),vec3(.14,.36,.72),pow(h,.55));float s=max(dot(d,sun),0.);c+=vec3(1.,.9,.7)*(pow(s,600.)*2.+pow(s,8.)*.25);if(d.y<0.)c=vec3(.8,.878,.949);gl_FragColor=vec4(c,1.);}",
+        })
+      );
+      scene.add(sky);
+      const SEG = 192,
+        SZ = 24000,
+        SNAP = 1500;
+      const tg = new T.PlaneGeometry(SZ, SZ, SEG, SEG);
+      tg.rotateX(-Math.PI / 2);
+      tg.setAttribute(
+        "color",
+        new T.BufferAttribute(
+          new Float32Array(tg.attributes.position.count * 3),
+          3
+        )
+      );
+      const terrain = new T.Mesh(
+        tg,
+        new T.MeshLambertMaterial({ vertexColors: true })
+      );
+      terrain.frustumCulled = false;
+      scene.add(terrain);
+      function rebuild() {
+        const p = tg.attributes.position,
+          c = tg.attributes.color,
+          ox = terrain.position.x,
+          oz = terrain.position.z;
+        for (let i = 0; i < p.count; i++) {
+          const x = p.getX(i) + ox,
+            z = p.getZ(i) + oz,
+            h = H(x, z),
+            k = colr(h, x, z);
+          p.setY(i, h);
+          c.setXYZ(i, k[0], k[1], k[2]);
+        }
+        p.needsUpdate = c.needsUpdate = true;
+        tg.computeVertexNormals();
+      }
+      const water = new T.Mesh(
+        new T.PlaneGeometry(40000, 40000).rotateX(-Math.PI / 2),
+        new T.MeshPhongMaterial({
+          color: 0x1d5f8a,
+          transparent: true,
+          opacity: 0.82,
+          shininess: 90,
+          specular: 0x99aabb,
+        })
+      );
+      scene.add(water);
+      /* ---------- sprites: clouds + particles ---------- */
+      const ct = document.createElement("canvas");
+      ct.width = ct.height = 128;
+      {
+        const c = ct.getContext("2d"),
+          g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+        g.addColorStop(0, "rgba(255,255,255,1)");
+        g.addColorStop(0.5, "rgba(255,255,255,.55)");
+        g.addColorStop(1, "rgba(255,255,255,0)");
+        c.fillStyle = g;
+        c.fillRect(0, 0, 128, 128);
+      }
+      const ctex = new T.CanvasTexture(ct),
+        clouds = [];
+      for (let k = 0; k < 45; k++) {
+        const cx = rnd(-12000, 12000),
+          cz = rnd(-12000, 12000),
+          cy = rnd(1600, 3400);
+        for (let j = 0; j < 6; j++) {
+          const s = new T.Sprite(
+            new T.SpriteMaterial({ map: ctex, opacity: 0.9, depthWrite: false })
+          );
+          s.position.set(
+            cx + rnd(-500, 500),
+            cy + rnd(-120, 120),
+            cz + rnd(-500, 500)
+          );
+          const z = rnd(700, 1300);
+          s.scale.set(z, z * 0.55, 1);
+          scene.add(s);
+          clouds.push(s);
+        }
+      }
+      const pu = [];
+      for (let i = 0; i < 1600; i++) {
+        const s = new T.Sprite(
+          new T.SpriteMaterial({
+            map: ctex,
+            transparent: true,
+            depthWrite: false,
+          })
+        );
+        s.visible = false;
+        scene.add(s);
+        pu.push({ s, t: 9, l: 1, sz: 1, g: 0, op: 1, v: V() });
+      }
+      let pi = 0;
+      function puff(p, sz, l, g, col, op, add, v) {
+        const a = pu[(pi = (pi + 1) % 1600)],
+          m = a.s.material;
+        a.s.position.copy(p);
+        m.color.setHex(col);
+        m.blending = add ? T.AdditiveBlending : T.NormalBlending;
+        m.opacity = op;
+        a.t = 0;
+        a.l = l;
+        a.sz = sz;
+        a.g = g;
+        a.op = op;
+        a.v.copy(v || ZERO);
+        a.s.scale.set(sz, sz, 1);
+        a.s.visible = true;
+      }
+      function boom(p, sz) {
+        for (let i = 0; i < 16; i++)
+          puff(
+            p,
+            sz * rnd(0.5, 1),
+            rnd(0.5, 1.1),
+            sz * 1.5,
+            0xff9a3a,
+            1,
+            true,
+            V(rnd(-1, 1), rnd(-0.5, 1), rnd(-1, 1)).multiplyScalar(rnd(20, 90))
+          );
+        for (let i = 0; i < 10; i++)
+          puff(
+            p,
+            sz * rnd(0.8, 1.4),
+            rnd(1.5, 3),
+            sz * 1.2,
+            0x2a2a2a,
+            0.7,
+            false,
+            V(rnd(-1, 1), rnd(0, 1), rnd(-1, 1)).multiplyScalar(rnd(10, 40))
+          );
+      }
+      /* ---------- jet model ---------- */
+      const PAL = {
+        me: ["#27495a", "#1c3441", "#3b6b7c", "#cdbb97", "#e3d8be", "#a79776"],
+        al: ["#2f4f7a", "#233c5c", "#4a6f9c", "#9fb4d0", "#7d93b5", "#c8d3e2"],
+        foe: ["#3a3f45", "#2a2e33", "#586068", "#8a8f94", "#6b6258"],
+      };
+      function camoT(pal) {
+        if (pal.t) return pal.t;
+        const c = document.createElement("canvas");
+        c.width = c.height = 128;
+        const x = c.getContext("2d");
+        x.fillStyle = pal[0];
+        x.fillRect(0, 0, 128, 128);
+        for (let i = 0; i < 300; i++) {
+          x.fillStyle = pal[Math.floor(Math.random() * pal.length)];
+          x.fillRect(
+            Math.floor(rnd(0, 32)) * 4,
+            Math.floor(rnd(0, 32)) * 4,
+            Math.floor(rnd(1, 4)) * 4,
+            Math.floor(rnd(1, 3)) * 4
+          );
+        }
+        const a = new T.CanvasTexture(c),
+          b = new T.CanvasTexture(c);
+        for (const t of [a, b]) {
+          t.wrapS = t.wrapT = T.RepeatWrapping;
+          t.magFilter = T.NearestFilter;
+        }
+        a.repeat.set(0.09, 0.09);
+        b.repeat.set(2, 2);
+        return (pal.t = [a, b]);
+      }
+      function jet(pal, tc) {
+        const g = new T.Group(),
+          [tw, tb] = camoT(pal),
+          mk = (map, side) =>
+            new T.MeshPhongMaterial({
+              map,
+              shininess: 35,
+              specular: 0x445566,
+              side,
+            }),
+          mw = mk(tw, T.DoubleSide),
+          mb = mk(tb, T.FrontSide),
+          dk = new T.MeshPhongMaterial({ color: 0x151b22, shininess: 30 }),
+          fm = new T.MeshPhongMaterial({
+            color: tc,
+            shininess: 40,
+            side: T.DoubleSide,
+          });
+        const add = (geo, mat, x, y, z) => {
+          const o = new T.Mesh(geo, mat);
+          o.position.set(x, y, z);
+          g.add(o);
+          return o;
+        };
+        const ex = (pts, d) => {
+          const s = new T.Shape();
+          pts.forEach((p, i) =>
+            i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1])
+          );
+          return new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false });
+        };
+        const pr = [
+          [0, 11],
+          [0.25, 10.2],
+          [0.7, 8.2],
+          [1.15, 5],
+          [1.35, 2.5],
+          [1.4, 0],
+        ].map((p) => new T.Vector2(p[0], p[1]));
+        add(
+          new T.LatheGeometry(pr, 18).rotateX(-Math.PI / 2).scale(1.25, 0.5, 1),
+          mb,
+          0,
+          0,
+          0
+        );
+        add(new T.BoxGeometry(3.6, 1.15, 10.5), mb, 0, 0, 3.3);
+        add(new T.BoxGeometry(1.5, 0.55, 8), mb, 0, 0.75, 3);
+        add(
+          new T.SphereGeometry(1, 16, 10),
+          new T.MeshPhongMaterial({
+            color: 0x1a2733,
+            transparent: true,
+            opacity: 0.72,
+            shininess: 150,
+            specular: 0xffffff,
+          }),
+          0,
+          0.45,
+          -4.8
+        ).scale.set(0.62, 0.5, 2.3);
+        const wg = ex(
+            [
+              [0.8, -7.5],
+              [3.4, -2.2],
+              [7.5, 2.8],
+              [7.5, 4.6],
+              [3, 6.6],
+              [0.8, 6.6],
+            ],
+            0.22
+          ).rotateX(Math.PI / 2),
+          sg = ex(
+            [
+              [1.6, 7.2],
+              [4.8, 9],
+              [4.8, 10.1],
+              [1.6, 9.8],
+            ],
+            0.15
+          ).rotateX(Math.PI / 2),
+          fg = ex(
+            [
+              [0, 0],
+              [2.6, 3.8],
+              [4, 3.8],
+              [3.3, 0],
+            ],
+            0.14
+          ).rotateY(-Math.PI / 2);
+        const wings = [],
+          flaps = [],
+          stabs = [],
+          rudd = [],
+          nozz = [],
+          flames = [],
+          flm = new T.MeshPhongMaterial({ color: pal[3], shininess: 40 });
+        for (const s of [-1, 1]) {
+          add(
+            new T.CylinderGeometry(0.9, 0.95, 11, 12).rotateX(-Math.PI / 2),
+            mb,
+            s * 1.35,
+            -0.05,
+            4.3
+          );
+          /* engine pivot: nozzle + its own flame deflect together (thrust vectoring) */
+          const ep = new T.Group();
+          ep.position.set(s * 1.35, -0.05, 9.9);
+          g.add(ep);
+          ep.add(
+            new T.Mesh(
+              new T.CylinderGeometry(0.8, 0.62, 1.2, 12).rotateX(-Math.PI / 2),
+              dk
+            )
+          );
+          const fl = new T.Group();
+          fl.position.z = 0.6;
+          fl.rotation.x = Math.PI / 2;
+          for (const [r, l, c, op] of [
+            [0.62, 7, 0xff8a3a, 0.7],
+            [0.35, 4, 0xffe2b0, 0.9],
+          ])
+            fl.add(
+              new T.Mesh(
+                new T.ConeGeometry(r, l, 10).translate(0, l / 2, 0),
+                new T.MeshBasicMaterial({
+                  color: c,
+                  transparent: true,
+                  opacity: op,
+                  blending: T.AdditiveBlending,
+                  depthWrite: false,
+                })
+              )
+            );
+          ep.add(fl);
+          nozz.push(ep);
+          flames.push(fl);
+          add(
+            new T.BoxGeometry(0.8, 0.8, 0.12),
+            dk,
+            s * 1.35,
+            -0.1,
+            -2
+          ).rotation.z = Math.PI / 4;
+          /* wing + ailerons / flaperons (grouped so a torn wing disappears with its flaps) */
+          const wgp = new T.Group();
+          g.add(wgp);
+          const wm0 = new T.Mesh(wg, mw);
+          wm0.position.set(0, 0.1, 0);
+          wm0.scale.x = s;
+          wgp.add(wm0);
+          wings[(s + 1) / 2] = wgp;
+          for (const [fx, fz, ln, kind] of [
+            [4.1, 6.11, 2.41, 0],
+            [6.4, 5.09, 2.41, 1],
+          ]) {
+            const hg = new T.Group();
+            hg.position.set(s * fx, -0.02, fz - 0.55);
+            hg.rotation.y = s * 0.418;
+            const pv = new T.Group();
+            hg.add(pv);
+            const fb = new T.Mesh(new T.BoxGeometry(ln, 0.1, 0.9), flm);
+            fb.position.z = 0.45;
+            pv.add(fb);
+            wgp.add(hg);
+            flaps.push({ pv, s, kind });
+          }
+          /* stabilators */
+          const spv = new T.Group();
+          spv.position.set(s * 3.2, 0.05, 8.6);
+          const sm0 = new T.Mesh(sg, mw);
+          sm0.position.set(-s * 3.2, 0, -8.6);
+          sm0.scale.x = s;
+          spv.add(sm0);
+          g.add(spv);
+          stabs.push({ pv: spv, s });
+          /* canted fin + rudder */
+          const fgG = new T.Group();
+          fgG.position.set(s * 2.1, 0.55, 5.6);
+          fgG.rotation.z = -s * 0.45;
+          g.add(fgG);
+          fgG.add(new T.Mesh(fg, s < 0 ? mw : fm));
+          const rh = new T.Group();
+          rh.position.set(-0.07, 1.9, 2.95);
+          rh.rotation.x = 0.182;
+          fgG.add(rh);
+          const rp = new T.Group();
+          rh.add(rp);
+          const rb = new T.Mesh(new T.BoxGeometry(0.1, 3.6, 0.9), flm);
+          rb.position.z = 0.45;
+          rp.add(rb);
+          rudd.push(rp);
+        }
+        g.userData.ctl = { wings, flaps, stabs, rudd, nozz, flames };
+        g.userData.tips = [V(-7.5, 0.1, 3.8), V(7.5, 0.1, 3.8)];
+        return g;
+      }
+      /* control surfaces: p = pitch (+ pull up), r = roll (+ right), y = yaw (+ right) */
+      function setCtl(o, p, r, y, tv) {
+        const c = o.userData.ctl;
+        if (!c) return;
+        for (const f of c.flaps) f.pv.rotation.x = -f.s * r * 0.5;
+        for (const s of c.stabs) s.pv.rotation.x = -p * 0.45 - s.s * r * 0.3;
+        for (const rp of c.rudd) rp.rotation.y = y * 0.45;
+        /* exhaust goes UP for nose-up, toward the opposite side of the yaw; differential nozzles add roll */
+        const k = tv ? 1 : 0;
+        c.nozz.forEach((n, i) => {
+          const sd = i ? 1 : -1;
+          n.rotation.x = (-p * 0.8 - sd * r * 0.4) * k;
+          n.rotation.y = y * 0.65 * k;
+        });
+      }
+      /* flame only with afterburner (throttle > 90%); otherwise a short weak blue glow */
+      function setEngine(o, thr) {
+        const c = o.userData.ctl;
+        if (!c) return;
+        const ab = cl((thr - 0.9) / 0.08, 0, 1);
+        for (const fl of c.flames) {
+          fl.scale.y =
+            ab > 0 ? (0.45 + ab * 0.75) * rnd(0.93, 1.07) : 0.06 + thr * 0.14;
+          fl.children.forEach((k, i) => {
+            if (i % 2 === 0) {
+              k.visible = ab > 0.02;
+              k.material.opacity = 0.7 * ab;
+            } else {
+              k.material.opacity = 0.25 + 0.65 * ab;
+              k.material.color.setHex(ab > 0.02 ? 0xffe2b0 : 0x8fc0ff);
+            }
+          });
+        }
+      }
+      const m4 = new T.Matrix4(),
+        qd = new T.Quaternion(),
+        fw = (q) => V(0, 0, -1).applyQuaternion(q);
+      /* ---------- jets / teams ---------- */
+      /* ---------- projectile types (shared by player + AI) ---------- */
+      const MT = {
+        /* SR-1: short range, agile, fast lock, tight envelope, easily fooled by flares */
+        1: { tag: "R-73 · IR", sub: "SHORT · AGILE · FAST LOCK", lock: 0.5, range: 3800, min: 500, cone: 0.55, cos: 0.88,
+             turnP: 3.0, turnA: 2.3, capP: 620, capA: 540, boost: 60, boostT: 0.9, accel: 420, burn: 5.5,
+             drag0: 20, drag1: 60, bleed: 60, endF: 0.6, lead: 0.7, smooth: 7, gimbal: 1.9, minS: 120, life: 11,
+             flare: 1.0, flareAI: 0.6 },
+        /* SR-2: long range, fast, keeps its energy, nearly ignores flares: notch it or dodge inside the window */
+        2: { tag: "R-77 · RADAR", sub: "LONG · HIGH ENERGY", lock: 1.6, range: 10000, min: 1800, cone: 0.3, cos: 0.95,
+             turnP: 1.5, turnA: 1.2, capP: 850, capA: 740, boost: 80, boostT: 1.6, accel: 380, burn: 12,
+             drag0: 8, drag1: 18, bleed: 30, endF: 0.4, lead: 1.0, smooth: 4.5, gimbal: 2.4, minS: 130, life: 22,
+             flare: 0.1, flareAI: 0.08 }
+      };
+      const LOADOUT = () => [0, 4, 3]; /* index = projectile type */
+      const NOTCH_T = 3.0; /* seconds the target must hold ~90° to the radar missile to break its lock */
+      const DODGE_TTI = 3.0; /* last-second dodge window (TVC / cobra) */
+      const flareP = (m) => cl(flareChance(m.tti) * MT[m.ty].flare, 0, 0.97);
+      const sstep = (a, b, x) => {
+        x = cl((x - a) / (b - a), 0, 1);
+        return x * x * (3 - 2 * x);
+      };
+      /* a dodge is active during a cobra or while thrust vectoring is on */
+      const dodging = () => P.alive && (P.cobraT > 0 || P.tv);
+      const J = [];
+      let jid = 0;
+      const TYPES = ["F-16C", "F/A-18E", "Su-57", "MiG-29", "F-35C", "F-14B"];
+      function mkJet(name, type, lv, team, pal, tc) {
+        const j = {
+          id: jid++,
+          name,
+          type,
+          lv,
+          team,
+          o: jet(pal, tc),
+          f: V(0, 0, -1),
+          sp: 200,
+          hp: 100,
+          alive: false,
+          rt: 0,
+          kills: 0,
+          assists: 0,
+          deaths: 0,
+          g: 1,
+          pf: null,
+          tr: 0,
+          hits: {},
+          cg: 0,
+          cm: 20,
+          bank: 0,
+          brk: 0,
+          bd: V(),
+          wp: V(),
+          tgt: null,
+          fc: 0,
+          gst: 0,
+          gl: 0,
+          slot: V(),
+          am: LOADOUT(),
+          wt: 1,
+          sw: 0,
+          lk: 0,
+        };
+        J.push(j);
+        return j;
+      }
+      /* ---------- first-person cockpit: own render pass so it never clips into the world ---------- */
+      const CS = new T.Scene(),
+        CC = new T.PerspectiveCamera(75, innerWidth / innerHeight, 0.02, 20),
+        SK = new T.Quaternion();
+      CS.add(new T.AmbientLight(0xffffff, 0.8));
+      {
+        const d = new T.DirectionalLight(0xfff1d6, 0.9);
+        d.position.set(0.4, 1, 0.6);
+        CS.add(d);
+      }
+      const cm = (c, s) =>
+          new T.MeshPhongMaterial({
+            color: c,
+            shininess: s || 20,
+            flatShading: true,
+          }),
+        CG = new T.Group();
+      CS.add(CG);
+      const ca = (geo, mat, x, y, z, rx, ry, rz, par) => {
+        const o = new T.Mesh(geo, mat);
+        o.position.set(x, y, z);
+        o.rotation.set(rx || 0, ry || 0, rz || 0);
+        (par || CG).add(o);
+        return o;
+      };
+      const gy = cm(0x41454b),
+        dg = cm(0x23262b),
+        bk = cm(0x0b0c0e, 45),
+        suit = cm(0x4a5640),
+        glove = cm(0x16181a, 10),
+        lt = new T.MeshBasicMaterial({ color: 0xf2f2f2 }),
+        BX = (w, h, d) => new T.BoxGeometry(w, h, d),
+        rg = new T.SphereGeometry(0.007, 6, 4);
+      /* canopy bows + rivets */
+      ca(
+        new T.TorusGeometry(0.42, 0.04, 8, 48, Math.PI),
+        bk,
+        0,
+        -0.1,
+        -1
+      ).scale.y = 0.9;
+      ca(
+        new T.TorusGeometry(0.66, 0.025, 6, 40, Math.PI),
+        bk,
+        0,
+        -0.12,
+        -0.42
+      ).scale.y = 0.95;
+      for (let i = 0; i <= 40; i++) {
+        const a = (i / 40) * Math.PI;
+        ca(
+          rg,
+          lt,
+          Math.cos(a) * 0.385,
+          -0.1 + Math.sin(a) * 0.385 * 0.9,
+          -0.96
+        );
+      }
+      /* rear view mirrors */
+      for (const s of [-1, 1]) {
+        ca(BX(0.11, 0.045, 0.02), bk, s * 0.17, 0.3, -0.92, 0.25, 0, 0);
+        ca(
+          BX(0.095, 0.032, 0.005),
+          new T.MeshBasicMaterial({ color: 0x5f7f95 }),
+          s * 0.17,
+          0.3,
+          -0.908,
+          0.25,
+          0,
+          0
+        );
+      }
+      /* side rails + consoles with switches */
+      for (const s of [-1, 1]) {
+        ca(BX(0.05, 0.05, 1.05), bk, s * 0.685, -0.17, -0.55, 0, s * 0.53, 0);
+        ca(BX(0.55, 0.04, 0.42), gy, s * 0.62, -0.2, -0.68, 0, 0, -s * 0.22);
+        const cn = new T.Group();
+        cn.position.set(s * 0.52, -0.4, -0.25);
+        cn.rotation.z = s * 0.35;
+        CG.add(cn);
+        ca(BX(0.34, 0.12, 0.7), dg, 0, 0, 0, 0, 0, 0, cn);
+        for (let i = 0; i < 9; i++)
+          ca(
+            BX(0.025, 0.012, 0.025),
+            new T.MeshBasicMaterial({
+              color: pick([0x6fc8e8, 0xff5a4d, 0xdddddd, 0x7dff9a]),
+            }),
+            rnd(-0.11, 0.11),
+            0.066,
+            rnd(-0.3, 0.3),
+            0,
+            0,
+            0,
+            cn
+          );
+        for (let i = 0; i < 12; i++) {
+          const sw = ca(
+            new T.CylinderGeometry(0.004, 0.005, 0.034, 6),
+            cm(pick([0xb8bcc2, 0x8a8f96, 0xd8a020])),
+            rnd(-0.12, 0.12),
+            0.075,
+            rnd(-0.3, 0.3),
+            rnd(-0.5, 0.5),
+            0,
+            rnd(-0.5, 0.5),
+            cn
+          );
+          sw.scale.set(1, 1, 1);
+        }
+        for (let i = 0; i < 3; i++)
+          ca(
+            new T.CylinderGeometry(0.018, 0.018, 0.018, 12),
+            cm(0x15171a, 60),
+            s * 0.04,
+            0.07,
+            -0.28 + i * 0.07,
+            0,
+            0,
+            0,
+            cn
+          );
+        ca(BX(0.1, 0.05, 0.3), dg, s * 0.2, -0.62, -0.1, 0, 0, 0);
+        ca(
+          BX(0.1, 0.03, 0.12),
+          dg,
+          s * 0.15,
+          -0.78,
+          -0.8,
+          -0.5,
+          0,
+          0
+        );
+        ca(BX(0.17, 0.15, 0.62), suit, s * 0.17, -0.64, -0.3, -0.2, s * 0.05, 0);
+        ca(BX(0.14, 0.13, 0.3), suit, s * 0.19, -0.76, -0.7, 0.35, 0, 0);
+      }
+      ca(BX(0.95, 0.04, 0.42), gy, 0, -0.13, -0.75, 0.1);
+      ca(BX(1.3, 0.1, 0.1), dg, 0, -0.1, -0.96);
+      ca(BX(1.7, 0.6, 0.06), dg, 0, -0.5, -0.6);
+      ca(BX(1.6, 0.04, 1.4), dg, 0, -0.72, -0.1);
+      /* warning lights on the glareshield */
+      const WLC = [0xff3a2a, 0xffb020, 0x40ff80, 0x40c0ff],
+        WL = WLC.map((c) => new T.MeshBasicMaterial({ color: c }));
+      WL.forEach((m, i) =>
+        ca(BX(0.045, 0.02, 0.012), m, -0.09 + i * 0.06, -0.05, -0.93, 0.1)
+      );
+      /* HUD combiner */
+      ca(BX(0.15, 0.06, 0.12), dg, 0, -0.09, -0.74);
+      ca(
+        new T.PlaneGeometry(0.25, 0.14),
+        new T.MeshBasicMaterial({
+          color: 0xbfe8d0,
+          transparent: true,
+          opacity: 0.17,
+          side: T.DoubleSide,
+          depthWrite: false,
+        }),
+        0,
+        0,
+        -0.78,
+        -0.25
+      );
+      ca(BX(0.012, 0.15, 0.012), dg, -0.125, 0, -0.78, -0.25);
+      ca(BX(0.012, 0.15, 0.012), dg, 0.125, 0, -0.78, -0.25);
+      ca(BX(0.26, 0.012, 0.012), dg, 0, 0.073, -0.78, -0.25);
+      /* ejection handle */
+      ca(
+        new T.TorusGeometry(0.032, 0.007, 6, 14),
+        cm(0xffcc00, 40),
+        0,
+        -0.56,
+        -0.3,
+        Math.PI / 2
+      );
+      const pan = new T.Group();
+      pan.position.set(0, -0.3, -0.52);
+      pan.rotation.x = -0.75;
+      CG.add(pan);
+      ca(BX(0.9, 0.34, 0.05), dg, 0, 0, 0, 0, 0, 0, pan);
+      function mfdL(x) {
+        x.fillStyle = "#04121a";
+        x.fillRect(0, 0, 256, 256);
+        x.strokeStyle = x.fillStyle = "#7ff0ff";
+        x.lineWidth = 3;
+        x.textAlign = "center";
+        x.beginPath();
+        x.arc(128, 112, 84, 0, 6.283);
+        x.stroke();
+        for (let i = 0; i <= 10; i++) {
+          const a = 2.35 + (i / 10) * 4.7,
+            l = i % 2 ? 8 : 14;
+          x.beginPath();
+          x.moveTo(128 + Math.cos(a) * 84, 112 + Math.sin(a) * 84);
+          x.lineTo(128 + Math.cos(a) * (84 - l), 112 + Math.sin(a) * (84 - l));
+          x.stroke();
+        }
+        const a = 2.35 + cl(P.sp / 560, 0, 1) * 4.7;
+        x.lineWidth = 4;
+        x.beginPath();
+        x.moveTo(128, 112);
+        x.lineTo(128 + Math.cos(a) * 70, 112 + Math.sin(a) * 70);
+        x.stroke();
+        x.font = "700 26px sans-serif";
+        x.fillText(Math.round(P.sp * 1.944), 128, 158);
+        x.font = "600 16px sans-serif";
+        x.fillText("KT", 128, 178);
+        x.textAlign = "left";
+        x.fillText("THR", 14, 214);
+        x.strokeRect(58, 202, 150, 14);
+        x.fillRect(58, 202, 150 * P.thr, 14);
+        x.fillText("ALT " + Math.round(P.o.position.y * 3.281), 14, 244);
+        x.textAlign = "right";
+        x.fillText("G " + P.g.toFixed(1), 244, 244);
+      }
+      function mfdR(x) {
+        x.fillStyle = "#04121a";
+        x.fillRect(0, 0, 256, 256);
+        x.strokeStyle = "#5fd7ff";
+        x.lineWidth = 3;
+        for (const k of [0.4, 0.7, 1]) {
+          x.beginPath();
+          x.arc(128, 226, 180 * k, -2.4, -0.74);
+          x.stroke();
+        }
+        x.beginPath();
+        x.moveTo(128, 226);
+        x.lineTo(128 + Math.cos(-2.4) * 180, 226 + Math.sin(-2.4) * 180);
+        x.moveTo(128, 226);
+        x.lineTo(128 + Math.cos(-0.74) * 180, 226 + Math.sin(-0.74) * 180);
+        x.stroke();
+        const f = fw(P.o.quaternion),
+          hd = Math.atan2(f.x, -f.z),
+          sn = Math.sin(hd),
+          cs = Math.cos(hd),
+          pp = P.o.position;
+        for (const e of J) {
+          if (!e.alive || e === P) continue;
+          const dx = e.o.position.x - pp.x,
+            dz = e.o.position.z - pp.z,
+            X = 128 + ((dx * cs - dz * sn) / 10000) * 180,
+            Y = 226 + ((dx * sn + dz * cs) / 10000) * 180;
+          if (Y > 0 && Y < 256 && X > 0 && X < 256) {
+            x.fillStyle = e.team === 0 ? "#7dff9a" : "#ff5a4d";
+            x.fillRect(X - 4, Y - 4, 8, 8);
+            if (B.on && e === B.tgt) {
+              x.strokeStyle = "#fff";
+              x.lineWidth = 2;
+              x.strokeRect(X - 8, Y - 8, 16, 16);
+            }
+          }
+        }
+        if (P.inc) {
+          x.fillStyle = "#ff5a4d";
+          x.font = "700 22px sans-serif";
+          x.textAlign = "center";
+          x.fillText("MSL " + P.inc.tti.toFixed(1), 128, 36);
+        }
+      }
+      const MF = [mfdL, mfdR].map((d) => {
+        const c = document.createElement("canvas");
+        c.width = c.height = 256;
+        return { draw: d, x: c.getContext("2d"), t: new T.CanvasTexture(c) };
+      });
+      MF.forEach((m, i) => {
+        ca(
+          new T.PlaneGeometry(0.2, 0.2),
+          new T.MeshBasicMaterial({ map: m.t }),
+          (i ? 1 : -1) * 0.19,
+          0.01,
+          0.03,
+          0,
+          0,
+          0,
+          pan
+        );
+        ca(
+          BX(0.22, 0.22, 0.02),
+          bk,
+          (i ? 1 : -1) * 0.19,
+          0.01,
+          0.022,
+          0,
+          0,
+          0,
+          pan
+        );
+        for (let k = 0; k < 5; k++)
+          ca(
+            BX(0.022, 0.01, 0.012),
+            dg,
+            (i ? 1 : -1) * 0.19 - 0.08 + k * 0.04,
+            -0.115,
+            0.03,
+            0,
+            0,
+            0,
+            pan
+          );
+      });
+      /* standby attitude indicator */
+      const adc = document.createElement("canvas");
+      adc.width = adc.height = 128;
+      const adx = adc.getContext("2d"),
+        adt = new T.CanvasTexture(adc);
+      ca(
+        new T.CircleGeometry(0.058, 24),
+        new T.MeshBasicMaterial({ map: adt }),
+        0,
+        0.045,
+        0.03,
+        0,
+        0,
+        0,
+        pan
+      );
+      ca(
+        new T.TorusGeometry(0.06, 0.008, 6, 24),
+        bk,
+        0,
+        0.045,
+        0.03,
+        0,
+        0,
+        0,
+        pan
+      );
+      function adiDraw() {
+        const q = P.o.quaternion,
+          f = fw(q),
+          up = V(0, 1, 0).applyQuaternion(q),
+          rt = V(1, 0, 0).applyQuaternion(q),
+          roll = Math.atan2(-rt.y, up.y),
+          pit = Math.asin(cl(f.y, -1, 1)) * 57.3;
+        adx.save();
+        adx.clearRect(0, 0, 128, 128);
+        adx.beginPath();
+        adx.arc(64, 64, 62, 0, 6.283);
+        adx.clip();
+        adx.translate(64, 64);
+        adx.rotate(-roll);
+        adx.translate(0, pit * 1.6);
+        adx.fillStyle = "#2f78b8";
+        adx.fillRect(-200, -300, 400, 300);
+        adx.fillStyle = "#6e4c2a";
+        adx.fillRect(-200, 0, 400, 300);
+        adx.strokeStyle = "#fff";
+        adx.lineWidth = 3;
+        adx.beginPath();
+        adx.moveTo(-200, 0);
+        adx.lineTo(200, 0);
+        adx.stroke();
+        adx.lineWidth = 2;
+        for (let a = -30; a <= 30; a += 10) {
+          if (!a) continue;
+          adx.beginPath();
+          adx.moveTo(-18, -a * 1.6);
+          adx.lineTo(18, -a * 1.6);
+          adx.stroke();
+        }
+        adx.restore();
+        adx.strokeStyle = "#ffc23a";
+        adx.lineWidth = 4;
+        adx.beginPath();
+        adx.moveTo(30, 64);
+        adx.lineTo(56, 64);
+        adx.moveTo(72, 64);
+        adx.lineTo(98, 64);
+        adx.moveTo(64, 60);
+        adx.lineTo(64, 68);
+        adx.stroke();
+        adt.needsUpdate = true;
+      }
+      /* UFC keypad */
+      {
+        const c = document.createElement("canvas");
+        c.width = 160;
+        c.height = 90;
+        const x = c.getContext("2d");
+        x.fillStyle = "#0c0e10";
+        x.fillRect(0, 0, 160, 90);
+        x.fillStyle = "#0c2a14";
+        x.fillRect(8, 6, 144, 18);
+        x.fillStyle = "#7dff9a";
+        x.font = "700 13px monospace";
+        x.fillText("NAV  A/A  ARM  ", 12, 20);
+        for (let r = 0; r < 3; r++)
+          for (let k = 0; k < 6; k++) {
+            x.fillStyle = "#2a2e33";
+            x.fillRect(8 + k * 24, 32 + r * 18, 20, 14);
+            x.fillStyle = "#9aa3ab";
+            x.font = "9px monospace";
+            x.fillText(String(r * 6 + k + 1), 14 + k * 24, 43 + r * 18);
+          }
+        ca(
+          new T.PlaneGeometry(0.16, 0.09),
+          new T.MeshBasicMaterial({ map: new T.CanvasTexture(c) }),
+          0,
+          -0.06,
+          0.03,
+          0,
+          0,
+          0,
+          pan
+        );
+      }
+      /* stick + throttle with hands */
+      const stk = new T.Group();
+      stk.position.set(0, -0.6, -0.42);
+      CG.add(stk);
+      ca(
+        new T.CylinderGeometry(0.012, 0.016, 0.32, 8),
+        dg,
+        0,
+        0.16,
+        0,
+        0,
+        0,
+        0,
+        stk
+      );
+      ca(BX(0.05, 0.11, 0.06), bk, 0, 0.36, 0, 0, 0, 0, stk);
+      ca(BX(0.012, 0.012, 0.012), cm(0xcc2020), 0.014, 0.41, -0.032, 0, 0, 0, stk);
+      ca(BX(0.012, 0.012, 0.012), cm(0xd8d8d8), -0.014, 0.4, -0.032, 0, 0, 0, stk);
+      ca(BX(0.085, 0.075, 0.09), glove, 0, 0.37, 0.035, 0, 0, 0, stk);
+      ca(BX(0.07, 0.07, 0.36), suit, 0.02, 0.3, 0.22, -0.45, 0, 0, stk);
+      const thl = new T.Group();
+      thl.position.set(-0.2, -0.44, -0.32);
+      CG.add(thl);
+      ca(
+        new T.CylinderGeometry(0.012, 0.014, 0.2, 8),
+        dg,
+        0,
+        0.1,
+        0,
+        0,
+        0,
+        0,
+        thl
+      );
+      ca(new T.SphereGeometry(0.03, 8, 6), bk, 0, 0.21, 0, 0, 0, 0, thl);
+      ca(BX(0.085, 0.07, 0.09), glove, 0, 0.215, 0.03, 0, 0, 0, thl);
+      ca(BX(0.07, 0.07, 0.34), suit, -0.03, 0.18, 0.2, -0.4, 0, 0, thl);
+      ca(BX(0.14, 0.06, 0.3), dg, 0, 0.02, 0.02, 0, 0, 0, thl);
+      let mfc = 0;
+      function cockUpdate() {
+        stk.rotation.set(P.ps * 0.35, 0, -P.rs * 0.35);
+        thl.rotation.x = -(P.thr - 0.2);
+        CC.fov = cam.fov;
+        CC.aspect = cam.aspect;
+        CC.updateProjectionMatrix();
+        CC.quaternion.copy(SK);
+        CC.position.set(0, -cl(P.g - 1, -2, 8) * 0.006, 0);
+        const bl = Math.floor(performance.now() / 150) % 2 === 0;
+        WL[0].color.setHex(P.inc && bl ? 0xff3a2a : 0x3a0f0c);
+        WL[1].color.setHex(P.hp < 40 && bl ? 0xffb020 : 0x3a2a08);
+        WL[2].color.setHex(B.on ? 0x40ff80 : 0x0f3a1c);
+        WL[3].color.setHex(P.brk ? 0x40c0ff : 0x0c2a3a);
+        if (++mfc % 3 === 0) {
+          MF.forEach((m) => {
+            m.draw(m.x);
+            m.t.needsUpdate = true;
+          });
+          adiDraw();
+        }
+      }
+      /* ---------- state ---------- */
+      const P = mkJet("YOU", "Su-57", 1, 0, PAL.me, 0x10181f);
+      Object.assign(P, {
+        sp: 250,
+        thr: 0.6,
+        ps: 0,
+        rs: 0,
+        ys: 0,
+        neg: 0,
+        am: LOADOUT(),
+        wt: 1,
+        tvLim: rnd(13, 20),
+        gLim: 12,
+        spinOut: 0,
+        adv: null,
+        fl: 40,
+        gun: 500,
+        alive: true,
+        lock: null,
+        lockT: 0,
+        gc: 0,
+        mc: 0,
+        dead: 0,
+        cobraT: 0,
+        cobraCd: 0,
+        cv: V(0, 0, -1),
+        inc: null,
+        bounties: 0,
+        tv: false,
+        wing: 0,
+        ovl: 0,
+        wy: 0,
+        hiA: 0,
+        spinF: 0,
+        vd: V(0, 0, -1),
+        aoa: 0,
+      });
+      scene.add(P.o);
+      const ALLY_N = ["NOMAD", "WILDCAT", "VIPER 46"],
+        FOE_N = ["ONUR", "FOX_THREE", "MACH_TWO", "SUKHOI", "HUSKY"],
+        SLOTS = [V(-230, 60, 380), V(260, 40, 470), V(0, 170, 740)];
+      ALLY_N.forEach((n, i) => {
+        const a = mkJet(n, pick(TYPES), 3 + Math.floor(rnd(0, 12)), 0, PAL.al, 0x14243a);
+        a.slot = SLOTS[i];
+        a.rt = i;
+      });
+      FOE_N.forEach((n, i) => {
+        const e = mkJet(n, pick(TYPES), 1 + Math.floor(rnd(0, 30)), 1, PAL.foe, 0x4a1010);
+        e.rt = i * 2;
+      });
+      const AIS = J.filter((j) => j !== P);
+      const bul = [],
+        ms = [],
+        feed = [],
+        B = { on: false, tgt: null, t: 0 };
+      let msgs = [],
+        flash = 0,
+        view = 0,
+        started = false,
+        warnT = 0,
+        now = 0,
+        hintT = 0;
+      const bg = new T.BoxGeometry(0.3, 0.3, 16),
+        mg = new T.BoxGeometry(0.5, 0.5, 4),
+        bmP = new T.MeshBasicMaterial({ color: 0xffe9a0 }),
+        bmE = new T.MeshBasicMaterial({ color: 0xff8a6a }),
+        bmA = new T.MeshBasicMaterial({ color: 0x9ad8ff }),
+        mlM = new T.MeshBasicMaterial({ color: 0xf2f2f2 });
+      function msg(t) {
+        msgs.push({ t, l: 3.2 });
+        if (msgs.length > 3) msgs.shift();
+      }
+      function note(t, c) {
+        feed.push({ t, c: c || "#fff", l: 8 });
+        if (feed.length > 5) feed.shift();
+      }
+      function pickWp(e) {
+        const p = P.o.position;
+        e.wp = V(
+          p.x + rnd(-5000, 5000),
+          rnd(1400, 3200),
+          p.z + rnd(-5000, 5000)
+        );
+      }
+      function spawnA(e, quiet) {
+        const a = rnd(0, 6.283),
+          p = P.o.position,
+          d = e.team ? rnd(5000, 9000) : rnd(1200, 2500);
+        e.o.position.set(p.x + Math.cos(a) * d, 0, p.z + Math.sin(a) * d);
+        e.o.position.y = Math.max(
+          e.team ? rnd(1300, 3200) : p.y + rnd(-200, 200),
+          TH(e.o.position.x, e.o.position.z) + 500
+        );
+        if (e.team) e.f.set(-Math.cos(a), 0, -Math.sin(a));
+        else e.f.copy(fw(P.o.quaternion));
+        e.sp = 200;
+        e.hp = 100;
+        e.alive = true;
+        e.pf = null;
+        e.brk = 0;
+        e.cg = 0;
+        e.cm = rnd(15, 30);
+        e.hits = {};
+        e.gst = 0;
+        e.gl = 0;
+        e.tgt = null;
+        e.fc = 0;
+        e.am = LOADOUT();
+        e.wt = 1;
+        e.sw = 0;
+        e.lk = 0;
+        e.o.visible = true;
+        scene.add(e.o);
+        pickWp(e);
+        if (!quiet)
+          note(e.name + " joined · " + e.type, e.team ? "#ffb08a" : "#8fe3a8");
+      }
+      function respawn() {
+        const p = P.o.position;
+        p.set(
+          p.x + rnd(-2000, 2000),
+          Math.max(2600, TH(p.x, p.z) + 900),
+          p.z + rnd(-2000, 2000)
+        );
+        P.o.quaternion.setFromAxisAngle(AY, rnd(0, 6.28));
+        P.sp = 250;
+        P.thr = 0.6;
+        P.hp = 100;
+        P.am = LOADOUT();
+        P.wt = 1;
+        P.tvLim = rnd(13, 20); /* new G tolerance rolled for every flight */
+        P.gLim = 12;
+        P.spinOut = 0;
+        P.adv = null;
+        P.fl = 40;
+        P.gun = 500;
+        P.alive = true;
+        P.dead = 0;
+        P.o.visible = true;
+        P.lock = null;
+        P.pf = null;
+        P.hits = {};
+        P.ps = P.rs = P.ys = P.gst = P.neg = 0;
+        P.cobraT = 0;
+        P.cobraCd = 0;
+        P.inc = null;
+        P.g = 1;
+        P.wing = 0;
+        P.ovl = 0;
+        P.wy = 0;
+        P.tv = false;
+        P.spinF = 0;
+        for (const w of P.o.userData.ctl.wings) w.visible = true;
+        P.f = fw(P.o.quaternion);
+        P.vd.copy(P.f);
+        terrain.position.set(1e9, 0, 0);
+        camSnap = true;
+      }
+      /* ---------- bounty ---------- */
+      function startBounty() {
+        if (!started || !P.alive) return;
+        if (B.on) {
+          msg("Bounty already active");
+          return;
+        }
+        const c = J.filter((j) => j.team === 1 && j.alive);
+        if (!c.length) {
+          msg("No bounty targets available");
+          return;
+        }
+        B.tgt = pick(c);
+        B.on = true;
+        B.t = 300;
+        B.tgt.brk = 0;
+        msg("Bounty accepted: " + B.tgt.name);
+        note("BOUNTY " + B.tgt.name + " · shoot them down", "#ff7a6a");
+      }
+      function endBounty(text, col) {
+        B.on = false;
+        B.tgt = null;
+        msg(text);
+        note(text, col);
+      }
+      /* ---------- combat ---------- */
+      function canHit(o, v) {
+        if (!v.alive || v.team === o.team) return false;
+        if (v === P) return B.on && o === B.tgt;
+        if (o === P) return B.on && v === B.tgt;
+        if (B.on && (o === B.tgt || v === B.tgt)) return false;
+        return true;
+      }
+      function shoot(j, spread) {
+        const o = j.o,
+          q = o.quaternion,
+          side = (o.userData.s = -(o.userData.s || 1));
+        const b = new T.Mesh(bg, j === P ? bmP : j.team ? bmE : bmA);
+        b.position
+          .copy(o.position)
+          .add(V(side * 1.6, 0, -7).applyQuaternion(q));
+        const d = j.f.clone();
+        if (spread)
+          d.add(
+            V(rnd(-spread, spread), rnd(-spread, spread), rnd(-spread, spread))
+          ).normalize();
+        b.quaternion.setFromUnitVectors(V(0, 0, -1), d);
+        scene.add(b);
+        bul.push({
+          m: b,
+          p0: b.position.clone(),
+          v: d.multiplyScalar(1300 + j.sp),
+          t: 1.5,
+          own: j,
+        });
+      }
+      function fireMsl(j, tgt, ty) {
+        ty = ty || 1;
+        const d = j.f.clone(),
+          m = new T.Mesh(mg, mlM);
+        m.position
+          .copy(j.o.position)
+          .add(V(0, -1.6, -3).applyQuaternion(j.o.quaternion));
+        scene.add(m);
+        ms.push({
+          m,
+          d,
+          s: Math.max(j.sp, 180) + MT[ty].boost,
+          t: MT[ty].life,
+          age: 0,
+          lost: 0,
+          cd: d.clone(),
+          ty,
+          own: j,
+          tgt,
+          pt: 0,
+          pd: 1e9,
+          tti: 99,
+          nt: 0,
+        });
+      }
+      const segHit = (a, b, c, r) => {
+        const ab = V().subVectors(b, a),
+          t = cl(V().subVectors(c, a).dot(ab) / (ab.lengthSq() || 1), 0, 1);
+        return a.clone().addScaledVector(ab, t).distanceToSquared(c) < r * r;
+      };
+      function dmg(v, d, by) {
+        if (!v.alive) return;
+        v.hp -= d;
+        if (by) v.hits[by.id] = now;
+        if (v === P) flash = 0.35;
+        if (v.hp <= 0) die(v, by);
+      }
+      function die(v, by) {
+        v.alive = false;
+        v.deaths++;
+        boom(v.o.position, 60);
+        if (by && by !== v) {
+          by.kills++;
+          for (const j of J)
+            if (
+              j !== v &&
+              j !== by &&
+              v.hits[j.id] !== undefined &&
+              now - v.hits[j.id] < 15
+            )
+              j.assists++;
+          note(
+            v.name + " shot down by " + by.name,
+            by === P ? "#7dff9a" : v === P ? "#ff7a6a" : "#ffb08a"
+          );
+          if (by === P) msg(pick(["Splash one", "Good kill", "Tango down"]));
+        } else note(v.name + " crashed", "#ffb08a");
+        if (v === P) {
+          P.dead = 4;
+          P.o.visible = false;
+          if (B.on) endBounty("Bounty failed", "#ff7a6a");
+          msg("Shot down. Press R to respawn");
+        } else {
+          scene.remove(v.o);
+          v.rt = 8;
+          if (B.on && v === B.tgt) {
+            if (by === P) {
+              P.bounties++;
+              endBounty("YOU claimed the bounty on " + v.name, "#ffd24a");
+            } else if (by)
+              endBounty(by.name + " claimed the bounty on " + v.name, "#ffd24a");
+            else endBounty("Bounty target " + v.name + " crashed", "#ffd24a");
+          }
+        }
+      }
+      const flareChance = (tti) => 0.08 + 0.84 * Math.exp(-Math.pow((tti - 2) / 1.0, 2));
+      function flareBurst(j) {
+        const b = j.o.position
+          .clone()
+          .add(V(0, -2, 6).applyQuaternion(j.o.quaternion));
+        for (let i = 0; i < 8; i++)
+          puff(
+            b,
+            40,
+            2,
+            -10,
+            0xffd28a,
+            1,
+            true,
+            V(rnd(-30, 30), rnd(-50, -10), rnd(-30, 30))
+          );
+      }
+      /* ---------- AI ---------- */
+      function nearest(e, pr) {
+        let b = null,
+          bd = 1e12;
+        for (const j of J) {
+          if (j === e || !pr(j)) continue;
+          const d = j.o.position.distanceToSquared(e.o.position);
+          if (d < bd) {
+            bd = d;
+            b = j;
+          }
+        }
+        return b;
+      }
+      function ai(e, dt) {
+        const o = e.o,
+          p = o.position;
+        e.fc -= dt;
+        e.cg -= dt;
+        e.cm -= dt;
+        e.sw -= dt;
+        if (e.team === 1)
+          e.tgt =
+            B.on && e === B.tgt
+              ? P.alive
+                ? P
+                : null
+              : nearest(e, (j) => j.alive && j.team === 0 && j !== P);
+        else
+          e.tgt = nearest(
+            e,
+            (j) => j.alive && j.team === 1 && !(B.on && j === B.tgt)
+          );
+        let dist = 1e9;
+        const d = V();
+        if (e.tgt) {
+          d.subVectors(e.tgt.o.position, p);
+          dist = d.length();
+          if (dist > 9000 && e !== B.tgt) e.tgt = null;
+        }
+        const want = V();
+        for (const m of ms)
+          if (m.tgt === e && e.brk <= 0 && m.m.position.distanceTo(p) < (m.ty === 2 ? 6000 : 2200)) {
+            e.brk = m.ty === 2 ? 3.8 : 1.3; /* radar missile: AI tries to notch (beam it) */
+            e.bd
+              .crossVectors(m.d, UP)
+              .normalize()
+              .multiplyScalar(Math.random() < 0.5 ? 1 : -1)
+              .add(V(0, rnd(-0.3, 0.3), 0))
+              .normalize();
+          }
+        let cr = e.team ? 190 : 200;
+        if (e.gl > 0) {
+          e.gl -= dt;
+          want.copy(e.f);
+          want.y -= 0.6;
+        } else if (e.brk > 0) {
+          e.brk -= dt;
+          want.copy(e.bd);
+        } else if (e.tgt) {
+          const tg = e.tgt,
+            lead = tg.o.position
+              .clone()
+              .addScaledVector(tg === P ? P.vd : tg.f, (tg.sp * dist) / (1300 + e.sp));
+          want.subVectors(dist < 2500 ? lead : tg.o.position, p).normalize();
+          if (dist < 260 && e.f.dot(want) > 0.2) {
+            e.brk = 2.2;
+            e.bd
+              .set(rnd(-1, 1), rnd(-0.3, 0.8), rnd(-1, 1))
+              .normalize()
+              .add(e.f)
+              .normalize();
+          }
+        } else if (e.team === 0) {
+          const s0 = e.slot
+              .clone()
+              .applyQuaternion(P.o.quaternion)
+              .add(P.o.position),
+            dd = V().subVectors(s0, p),
+            dl = dd.length();
+          if (dl > 180) want.copy(dd.normalize());
+          else want.copy(P.f);
+          cr = cl(P.sp + (dl - 150) * 0.12, 120, 290);
+        } else {
+          if (p.distanceTo(e.wp) < 800 || P.o.position.distanceTo(p) > 14000)
+            pickWp(e);
+          want.subVectors(e.wp, p).normalize();
+        }
+        const la = p.clone().addScaledVector(e.f, e.sp * 4),
+          gnd = TH(la.x, la.z) + 300;
+        if (la.y < gnd || p.y < TH(p.x, p.z) + 250) {
+          want.y += 1.6 + Math.max(0, (gnd - la.y) / 400);
+          want.normalize();
+        }
+        e.gst = cl(e.gst + (e.g > 8.2 ? (e.g - 8) * dt : -dt), 0, 5);
+        if (e.gst > 2.5) {
+          e.gl = 2.5;
+          e.gst = 0;
+        }
+        let rt = e.brk > 0 ? 1.0 : 0.75;
+        if (e.g > 7) rt *= 0.6;
+        if (e.gl > 0) rt *= 0.3;
+        rt *= dt;
+        const ang = Math.acos(cl(e.f.dot(want), -1, 1));
+        if (ang > 1e-4) {
+          const cr2 = V().crossVectors(e.f, want);
+          if (cr2.lengthSq() < 1e-8) cr2.set(0, 1, 0);
+          const nf = e.f
+            .clone()
+            .applyAxisAngle(cr2.normalize(), Math.min(ang, rt));
+          const turn = V().crossVectors(e.f, nf).y / dt;
+          e.bank += (cl(turn * 0.8, -1.3, 1.3) - e.bank) * Math.min(1, dt * 4);
+          e.f.copy(nf);
+        }
+        m4.lookAt(ZERO, e.f, UP);
+        o.quaternion
+          .setFromRotationMatrix(m4)
+          .multiply(qd.setFromAxisAngle(AZ, e.bank));
+        setCtl(o, 0, cl(-e.bank * 0.5, -1, 1), 0, false);
+        e.sp +=
+          (cr - e.sp) * dt * 0.5 -
+          e.f.y * 40 * dt -
+          Math.pow(Math.max(0, e.g - 1), 2) * 0.25 * dt;
+        e.sp = cl(e.sp, 110, 300);
+        p.addScaledVector(e.f, e.sp * dt);
+        setEngine(o, e.brk > 0 ? 1 : 0.6);
+        if (p.y < TH(p.x, p.z) + 8) {
+          die(e, null);
+          return;
+        }
+        if (e.tgt && e.tgt.alive && canHit(e, e.tgt)) {
+          const dd = V().subVectors(e.tgt.o.position, p),
+            d2 = dd.length(),
+            cosA = e.f.dot(dd.normalize());
+          if (d2 < 900 && cosA > 0.994 && e.cg <= 0) {
+            e.cg = 0.13;
+            shoot(e, 0.012);
+          }
+          /* same two-type logic as the player: radar at long range, heat-seeker up close, with hysteresis */
+          if (e.sw <= 0) {
+            let want = d2 > 4300 ? 2 : d2 < 3700 ? 1 : e.wt;
+            if (e.am[want] <= 0) want = 3 - want;
+            if (want !== e.wt && e.am[want] > 0) {
+              e.wt = want;
+              e.sw = 1.0;
+            }
+          }
+          const mt = MT[e.wt];
+          if (e.am[e.wt] > 0 && d2 > mt.min && d2 < mt.range && cosA > mt.cos) e.lk += dt;
+          else e.lk = 0;
+          if (e.lk >= mt.lock && e.cm <= 0 && !ms.some((m) => m.own === e)) {
+            e.cm = rnd(14, 24);
+            e.lk = 0;
+            e.am[e.wt]--;
+            fireMsl(e, e.tgt, e.wt);
+            if (e.tgt === P) {
+              msg(e.wt === 2 ? "RADAR missile launched at you!" : "IR missile launched at you!");
+              if (e.wt === 2) note(e.name + " fired a radar missile: notch it", "#ffb08a");
+            }
+          }
+        } else e.lk = 0;
+      }
+      /* ---------- input ---------- */
+      const keys = {};
+      addEventListener("keydown", (e) => {
+        if (
+          [
+            "Space",
+            "ArrowUp",
+            "ArrowDown",
+            "ArrowLeft",
+            "ArrowRight",
+            "AltRight",
+            "AltLeft",
+            "Tab",
+          ].includes(e.code)
+        )
+          e.preventDefault();
+        if (started && e.ctrlKey && e.code !== "KeyW") e.preventDefault();
+        keys[e.code] = 1;
+        if (e.repeat || !started) return;
+        if (e.code === "KeyC") view ^= 1;
+        if (e.code === "KeyR" && !P.alive) respawn();
+        if (e.code === "KeyF") launch();
+        if (e.code === "KeyX") flares();
+        if (e.code === "KeyZ") cobra();
+        if (e.code === "Digit1") selWeapon(1);
+        if (e.code === "Digit2") selWeapon(2);
+        if (e.code === "KeyK") startBounty();
+        if (e.code === "Semicolon" || e.code === "KeyB") toggleTV();
+      });
+      addEventListener("keyup", (e) => (keys[e.code] = 0));
+      addEventListener("blur", () => {
+        for (const c in keys) keys[c] = 0;
+      });
+      let pad0 = {};
+      function selWeapon(t) {
+        if (!started || !P.alive || P.wt === t) return;
+        P.wt = t;
+        P.lock = null;
+        P.lockT = 0;
+        msg("Selected " + MT[t].tag);
+      }
+      /* last-second dodge: TVC or cobra triggered while an incoming missile is inside the TTI window */
+      function lastDodge(how) {
+        let n = 0;
+        for (const m of ms)
+          if (m.tgt === P && m.tti < DODGE_TTI) {
+            m.tgt = null;
+            n++;
+          }
+        if (n) {
+          msg("Last-second dodge: missile spoofed (" + how + ")");
+          note("YOU spoofed a missile with " + how, "#7dff9a");
+        }
+      }
+      function launch() {
+        if (!P.alive || P.am[P.wt] <= 0 || P.mc > 0) return;
+        P.am[P.wt]--;
+        P.mc = 1;
+        fireMsl(P, B.on && P.lockT > MT[P.wt].lock ? P.lock : null, P.wt);
+      }
+      function flares() {
+        if (!P.alive || P.fl <= 0) return;
+        P.fl--;
+        flareBurst(P);
+        let any = false,
+          ok = false;
+        for (const m of ms)
+          if (m.tgt === P) {
+            any = true;
+            if (Math.random() < flareP(m)) {
+              m.tgt = null;
+              ok = true;
+            }
+          }
+        if (any) msg(ok ? "Flares: missile decoyed" : "Flares: missile not fooled");
+      }
+      function toggleTV() {
+        if (!started || !P.alive) return;
+        if (P.spinOut > 0) {
+          msg("Nozzles stalled: recover first");
+          return;
+        }
+        P.tv = !P.tv;
+        if (P.tv) {
+          P.tvLim = rnd(13, 20); /* fresh G tolerance rolled for every thrust-vectoring maneuver */
+          lastDodge("thrust vectoring");
+        }
+        msg(P.tv ? "Thrust vectoring ON" : "Thrust vectoring OFF");
+      }
+      function breakWing(q) {
+        const rt = V(1, 0, 0).applyQuaternion(q);
+        P.wing = rt.y >= 0 ? 1 : -1;
+        P.o.userData.ctl.wings[(P.wing + 1) / 2].visible = false;
+        boom(P.o.position.clone().add(V(P.wing * 4, 0, 3).applyQuaternion(q)), 25);
+        msg("WING TORN OFF!");
+        note("YOU lost a wing: overload above " + P.gLim.toFixed(1) + " g", "#ff7a6a");
+      }
+      function cobra() {
+        if (!P.alive || P.cobraT > 0) return;
+        if (P.cobraCd > 0) {
+          msg("Cobra not ready");
+          return;
+        }
+        if (P.sp < 110) {
+          msg("Too slow for a cobra");
+          return;
+        }
+        P.cobraT = 0.001;
+        P.cv = fw(P.o.quaternion);
+        P.cobraCd = 10;
+        msg("Cobra!");
+        lastDodge("cobra");
+      }
+      function input(dt) {
+        let p = 0,
+          r = 0,
+          y = 0,
+          gun = 0;
+        const k = keys;
+        p = (k.KeyS ? 1 : 0) - (k.KeyW ? 1 : 0);
+        r = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0);
+        y = (k.KeyE || k.ArrowRight ? 1 : 0) - (k.KeyQ || k.ArrowLeft ? 1 : 0);
+        gun = k.Space;
+        P.brk = !!k.KeyV;
+        P.thr = cl(
+          P.thr +
+            ((k.ArrowUp || k.ShiftLeft ? 1 : 0) -
+              (k.ArrowDown || k.ShiftRight ? 1 : 0)) *
+              0.5 *
+              dt,
+          0,
+          1
+        );
+        const gp = [
+          ...(navigator.getGamepads ? navigator.getGamepads() : []),
+        ].find(Boolean);
+        if (gp) {
+          const dz = (v) => (Math.abs(v) < 0.12 ? 0 : v),
+            b = (i) => gp.buttons[i] && gp.buttons[i].pressed;
+          p += dz(gp.axes[1]);
+          r += dz(gp.axes[0]);
+          y += dz(gp.axes[2] || 0);
+          if (b(7)) gun = 1;
+          if (b(6)) P.brk = true;
+          P.thr = cl(
+            P.thr + ((b(12) ? 1 : 0) - (b(13) ? 1 : 0)) * 0.5 * dt,
+            0,
+            1
+          );
+          const ed = (i) => b(i) && !pad0[i];
+          if (ed(5)) launch();
+          if (ed(4)) flares();
+          if (ed(3)) view ^= 1;
+          if (ed(2)) cobra();
+          if (ed(10)) selWeapon(3 - P.wt);
+          if (ed(8)) startBounty();
+          if (ed(0)) toggleTV();
+          if (ed(9) && !P.alive) respawn();
+          pad0 = {};
+          for (let i = 0; i < 16; i++) pad0[i] = b(i);
+        }
+        return { p: cl(p, -1, 1), r: cl(r, -1, 1), y: cl(y, -1, 1), gun };
+      }
+      /* ---------- simulation ---------- */
+      let camSnap = true;
+      function step(dt) {
+        now += dt;
+        hintT += dt;
+        const o = P.o,
+          pp = o.position;
+        if (P.alive) {
+          const c = input(dt),
+            q = o.quaternion;
+          const lc = 1 - cl((P.gst - 6) / 3, 0, 1) * 0.85;
+          c.p *= lc;
+          c.r *= lc;
+          c.y *= lc;
+          P.cobraCd = Math.max(0, P.cobraCd - dt);
+          let cobraPitch = 0;
+          if (P.cobraT > 0) {
+            P.cobraT += dt;
+            const t = P.cobraT;
+            if (t < 0.55) cobraPitch = 3.6;
+            else if (t < 1.1) P.sp = Math.max(60, P.sp - 180 * dt);
+            else if (t < 1.8) cobraPitch = -2.8;
+            else P.cobraT = 0;
+          }
+          const cob = P.cobraT > 0;
+          if (cob) c.p = c.r = c.y = 0;
+          P.spinOut = Math.max(0, P.spinOut - dt);
+          const tvOn = P.tv && !cob && P.spinOut <= 0,
+            vv = P.sp,
+            air = cl(vv / 140, 0, 1),
+            gA = Math.min(9.5, 9.5 * (vv / 230) * (vv / 230));
+          let wm = cl(((gA - 1) * 9.81) / (Math.max(vv, 60) * 0.26), 0.18, 2);
+          /* TVC: the nozzles, not the airflow, swing the nose, so authority does not depend on airspeed */
+          if (tvOn) wm = 3.4 * (0.7 + 0.3 * P.thr);
+          /* high angle-of-attack proxy: slow airflow + hard pull. Spin comes out of the yaw dynamics below */
+          const sf = cl((105 - vv) / 45, 0, 1),
+            pu = Math.max(0, P.ps) * cl((170 - vv) / 70, 0, 1);
+          let hiA = cl(sf + pu * 0.35, 0, 1),
+            spinF = cl((Math.abs(P.wy) - 0.9) / 1.0, 0, 1) * sf;
+          if (tvOn) {
+            hiA *= 0.05;
+            spinF *= 0.03;
+          }
+          if (P.spinOut > 0) spinF = Math.max(spinF, 0.9 * cl(P.spinOut / 1.2, 0, 1));
+          P.hiA = hiA;
+          P.spinF = spinF;
+          if (P.wing) wm *= 0.6;
+          wm *= 1 - 0.8 * spinF;
+          c.r *= (1 - 0.6 * spinF) * (P.wing ? 0.5 : 1);
+          P.ps += (c.p - P.ps) * Math.min(1, dt * 5);
+          P.rs += (c.r - P.rs) * Math.min(1, dt * 9);
+          P.ys += (c.y - P.ys) * Math.min(1, dt * 4);
+          /* yaw rate: rudder + roll/yaw coupling at high AoA, autorotation feedback, aero damping */
+          P.wy +=
+            ((tvOn ? 0 : P.ys * 0.8 * (0.2 + 0.8 * hiA)) +
+              P.rs * hiA * 1.4 -
+              P.wing * 0.5 +
+              Math.sign(P.wy) * Math.min(Math.abs(P.wy), 3.5) * hiA * hiA * 1.2 -
+              P.wy * (0.6 + 3 * air * (1 - hiA) + (tvOn ? 7 : 0))) *
+            dt;
+          P.wy = cl(P.wy, -3.2, 3.2);
+          if (cob) q.multiply(qd.setFromAxisAngle(AX, cobraPitch * dt));
+          else
+            q.multiply(
+              qd.setFromAxisAngle(
+                AX,
+                P.ps * (P.ps < 0 ? wm * (tvOn ? 0.9 : 0.55) : wm) * dt
+              )
+            );
+          q.multiply(
+            qd.setFromAxisAngle(
+              AZ,
+              -P.rs * (tvOn ? 4.4 : 3 * cl(vv / 110, 0.35, 1)) * dt
+            )
+          );
+          if (P.wing) q.multiply(qd.setFromAxisAngle(AZ, -P.wing * 1.1 * dt));
+          q.multiply(
+            qd.setFromAxisAngle(
+              AY,
+              -(P.ys * (0.45 + (tvOn ? 1.35 : 0)) + P.wy) * dt
+            )
+          );
+          if (P.sp < 85 && !cob && !tvOn)
+            q.multiply(
+              qd.setFromAxisAngle(
+                AX,
+                (-(85 - P.sp) / 85) * 0.9 * (1 - 0.9 * spinF) * dt
+              )
+            );
+          q.normalize();
+          const f = fw(q);
+          P.f = f;
+          /* velocity vector: follows the nose through the airflow. With TVC the nose swings far off the
+             flight path (post-stall), thrust and lift drag the path round more slowly */
+          /* Flight-path physics (arcade-scaled ~4.5x faster than real, same ratios):
+             thrust along the NOSE, drag along the path, gravity pulling the path down.
+             The wing only carries the weight above stall speed and at low angle of attack,
+             so below ~85 m/s the path bends toward the ground and the jet really falls. */
+          const GA = 45,
+            Dk = 2.1e-4,
+            tgt = 95 + P.thr * 300 + (P.thr > 0.9 ? (P.thr - 0.9) * 800 : 0),
+            thrMax = Dk * tgt * tgt * (1 - 0.38 * (1 - cl(P.sp / 250, 0, 1)));
+          let aoa = Math.acos(cl(P.vd.dot(f), -1, 1));
+          if (!cob) {
+            const supp =
+                cl((P.sp / 85) * (P.sp / 85), 0, 1) * (0.5 + 0.5 * Math.cos(aoa)),
+              cg = Math.sqrt(Math.max(0, 1 - P.vd.y * P.vd.y)),
+              cgE = P.sp < 25 && P.vd.y > 0 ? Math.max(cg, 0.35) : cg,
+              om =
+                Math.min(((1 - supp) * GA * cgE) / Math.max(P.sp, 18), 2.2) * dt;
+            if (om > 1e-5 && P.vd.y > -0.999) {
+              const ax = V().crossVectors(P.vd, V(0, -1, 0));
+              if (ax.lengthSq() < 1e-6) ax.set(1, 0, 0).applyQuaternion(q);
+              ax.normalize();
+              let sg = 1,
+                nv = P.vd.clone().applyAxisAngle(ax, om);
+              if (nv.y > P.vd.y + 1e-9) {
+                sg = -1;
+                nv = P.vd.clone().applyAxisAngle(ax, -om);
+              }
+              P.vd.copy(nv).normalize();
+              if (!tvOn) {
+                /* no TVC: the nose is the path, so the whole jet pitches over with it */
+                q.premultiply(qd.setFromAxisAngle(ax, sg * om)).normalize();
+                f.copy(fw(q));
+              }
+            }
+          }
+          /* the path follows the nose: lift (scales with airspeed squared) + the sideways part of the thrust */
+          aoa = Math.acos(cl(P.vd.dot(f), -1, 1));
+          if (cob) P.vd.copy(P.cv);
+          else {
+            const gAtv = Math.min(12.4, 12.4 * (P.sp / 230) * (P.sp / 230)),
+              fol = tvOn
+                ? Math.max(0.1, ((gAtv - 1) * 9.81) / (Math.max(P.sp, 60) * 0.26)) *
+                    (0.5 + 0.5 * Math.cos(aoa)) +
+                  (thrMax * Math.sin(aoa)) / Math.max(P.sp, 30)
+                : 7,
+              st = Math.min(aoa, fol * dt);
+            if (st > 1e-5) {
+              const ax = V().crossVectors(P.vd, f);
+              if (ax.lengthSq() < 1e-10) ax.set(1, 0, 0).applyQuaternion(q);
+              P.vd.applyAxisAngle(ax.normalize(), st).normalize();
+            }
+          }
+          aoa = Math.acos(cl(P.vd.dot(f), -1, 1));
+          const sa = Math.sin(aoa),
+            cA = Math.cos(aoa);
+          P.aoa = aoa;
+          P.sp = cl(
+            P.sp +
+              (thrMax * (1 - 0.9 * spinF) * cA -
+                Dk * P.sp * P.sp -
+                (cob
+                  ? 0
+                  : (18 * sa + 30 * sa * sa) *
+                    cl((P.sp / 200) * (P.sp / 200), 0.15, 1.2)) -
+                GA * P.vd.y -
+                (P.wing ? 8 : 0) -
+                (P.brk ? 150 : 0)) *
+                dt +
+              (50 - P.sp) * 0.2 * spinF * dt -
+              Math.max(0, P.g - 1) * Math.max(0, P.g - 1) * 0.45 * dt,
+            18,
+            560
+          );
+          pp.addScaledVector(P.vd, P.sp * dt);
+          pp.y -= Math.max(0, 110 - P.sp) * 0.7 * (tvOn ? 0.15 : 1) * dt;
+          pp.y -= (45 * spinF + (P.wing ? 20 : 0)) * dt;
+          /* G tolerance: normal 12 g; with thrust vectoring it is the random 13 to 20 g rolled for this maneuver */
+          P.gLim = tvOn ? P.tvLim : 12;
+          P.ovl = Math.max(0, P.ovl + (P.g > P.gLim ? dt : -2 * dt));
+          if (P.ovl > 0.2) {
+            const wasTv = tvOn,
+              rt = V(1, 0, 0).applyQuaternion(q);
+            if (!P.wing) breakWing(q);
+            if (wasTv) {
+              /* TVC overload: nozzles stall and the jet flicks into a spin (also with a wing already gone) */
+              P.spinOut = 3;
+              P.tv = false;
+              P.wy += (P.wing || (rt.y >= 0 ? 1 : -1)) * 2.4;
+              msg("SPIN-OUT! TVC overload");
+              note("YOU spun out: TVC overload above " + P.gLim.toFixed(1) + " g", "#ff7a6a");
+            }
+            P.ovl = 0;
+          }
+          if (P.wing && Math.random() < 0.7)
+            puff(
+              pp.clone().add(V(P.wing * 4, 0, 3).applyQuaternion(q)),
+              8,
+              1.4,
+              10,
+              0x222222,
+              0.6,
+              false
+            );
+          setCtl(o, P.ps, P.rs, P.ys, P.tv);
+          if (!cob)
+            pp.y -=
+              Math.max(0, 1 - V(0, 1, 0).applyQuaternion(q).y) *
+              45 *
+              (tvOn ? 0.3 : 1) *
+              cl(1 - Math.max(0, P.ps) * 1.2, 0, 1) *
+              dt;
+          setEngine(o, P.thr);
+          P.gc -= dt;
+          P.mc -= dt;
+          if (c.gun && P.gc <= 0 && P.gun >= 1) {
+            P.gc = 0.045;
+            P.gun--;
+            shoot(P, 0);
+          }
+          if (!c.gun) P.gun = Math.min(500, P.gun + 8 * dt);
+          if (pp.y < TH(pp.x, pp.z) + 4) die(P, null);
+          let best = null;
+          if (P.alive && B.on && B.tgt && B.tgt.alive) {
+            const d = V().subVectors(B.tgt.o.position, pp),
+              dlen = d.length(),
+              a = Math.acos(cl(f.dot(d.normalize()), -1, 1));
+            if (dlen < MT[P.wt].range && a < MT[P.wt].cone) best = B.tgt;
+          }
+          if (best && best === P.lock) P.lockT += dt;
+          else {
+            P.lock = best;
+            P.lockT = 0;
+          }
+        } else {
+          P.dead -= dt;
+          if (P.dead <= 0) respawn();
+        }
+        if (B.on) {
+          B.t -= dt;
+          if (B.t <= 0) endBounty("Bounty expired", "#ff7a6a");
+        }
+        for (const e of AIS) {
+          if (e.alive) ai(e, dt);
+          else {
+            e.rt -= dt;
+            if (e.rt <= 0) spawnA(e);
+          }
+        }
+        /* trails + G-force for every jet */
+        for (const j of J) {
+          if (!j.alive) continue;
+          const q = j.o.quaternion,
+            fj = j === P ? P.vd : j.f;
+          const upj = V(0, 1, 0).applyQuaternion(q);
+          if (j.pf) {
+            const dv = V().subVectors(fj, j.pf);
+            /* G comes from how fast the flight path bends, not from how fast TVC swings the nose */
+            const w =
+              (j === P && P.aoa > 0.35 ? dv.length() : dv.dot(upj)) /
+              Math.max(dt, 1e-3);
+            j.g +=
+              (upj.y + (w * j.sp * 0.26) / 9.81 - j.g) * Math.min(1, dt * 10);
+          } else j.g = 1;
+          if (j === P && P.cobraT > 0) j.g = 2.5;
+          j.pf = fj.clone();
+          j.tr -= dt;
+          if (j.tr <= 0) {
+            j.tr = 0.05;
+            if (j === P ? j.thr > 0.9 : j.brk > 0)
+              for (const sx of [-1.35, 1.35])
+                puff(
+                  j.o.position.clone().add(V(sx, -0.05, 11.6).applyQuaternion(q)),
+                  4.5,
+                  0.22,
+                  5,
+                  0xff9a3a,
+                  0.55,
+                  true
+                );
+            puff(
+              j.o.position.clone().add(V(0, 0, 11.5).applyQuaternion(q)),
+              9,
+              1.6,
+              8,
+              0xffffff,
+              0.2,
+              false
+            );
+            if (j.g > 2.5) {
+              const op = cl((j.g - 2.2) / 5, 0, 0.65);
+              for (const t of j.o.userData.tips)
+                puff(
+                  j.o.position.clone().add(t.clone().applyQuaternion(q)),
+                  3.2,
+                  2.4,
+                  4,
+                  0xffffff,
+                  op,
+                  false
+                );
+            }
+          }
+        }
+        for (let i = bul.length - 1; i >= 0; i--) {
+          const b = bul[i],
+            mp = b.m.position;
+          b.p0.copy(mp);
+          mp.addScaledVector(b.v, dt);
+          b.t -= dt;
+          let dead = b.t <= 0 || mp.y < TH(mp.x, mp.z);
+          if (!dead)
+            for (const v of J)
+              if (
+                canHit(b.own, v) &&
+                segHit(b.p0, mp, v.o.position, v === P ? 16 : 18)
+              ) {
+                dmg(v, v === P ? 5 : b.own === P ? 8 : 6, b.own);
+                puff(mp, 14, 0.3, 40, 0xffc060, 1, true);
+                dead = true;
+                break;
+              }
+          if (dead) {
+            scene.remove(b.m);
+            bul.splice(i, 1);
+          }
+        }
+        for (let i = ms.length - 1; i >= 0; i--) {
+          const m = ms[i],
+            mp = m.m.position;
+          m.t -= dt;
+          m.age += dt;
+          const mtc = MT[m.ty],
+            fromP = m.own === P,
+            vCap = fromP ? mtc.capP : mtc.capA;
+          /* motor: initial boost, steady burn at cruise speed, then a predictable energy-loss glide */
+          if (m.age < mtc.boostT) m.s = Math.min(vCap * 1.1, m.s + mtc.accel * dt);
+          else if (m.age < mtc.burn) m.s += (vCap - m.s) * Math.min(1, dt * 1.6);
+          else m.s -= (mtc.drag0 + mtc.drag1 * Math.pow(m.s / 500, 2)) * dt;
+          const tg = m.tgt;
+          if (tg && tg.alive) {
+            const tp = tg.o.position,
+              fv = tg === P ? P.vd : tg.f,
+              dv = V().subVectors(tp, mp),
+              dist = dv.length();
+            const los = dv.clone().normalize(),
+              clo = Math.max(40, m.s - fv.dot(m.d) * tg.sp);
+            m.tti = dist / clo;
+            /* lead pursuit with a low-passed command: smooth curved approach, no last-second whip */
+            const aim = V()
+              .copy(tp)
+              .addScaledVector(fv, tg.sp * cl(m.tti, 0, 4) * mtc.lead)
+              .sub(mp)
+              .normalize();
+            m.cd.lerp(aim, 1 - Math.exp(-dt * mtc.smooth)).normalize();
+            const ang = Math.acos(cl(m.d.dot(m.cd), -1, 1));
+            /* turn rate fades smoothly with low speed and with short time to impact */
+            const rate =
+              (fromP ? mtc.turnP : mtc.turnA) *
+              sstep(150, 360, m.s) *
+              (mtc.endF + (1 - mtc.endF) * sstep(0.3, 2.2, m.tti)),
+              stp = Math.min(ang, rate * dt);
+            if (stp > 1e-5) {
+              const cr = V().crossVectors(m.d, m.cd);
+              if (cr.lengthSq() < 1e-9) cr.set(0, 1, 0);
+              m.d.applyAxisAngle(cr.normalize(), stp).normalize();
+            }
+            m.s = Math.max(0, m.s - stp * mtc.bleed);
+            /* seeker gimbal: lock breaks only after the target stays outside the cone for a while */
+            const off = Math.acos(cl(m.d.dot(los), -1, 1));
+            if (off > mtc.gimbal) m.lost += dt;
+            else m.lost = Math.max(0, m.lost - dt * 0.5);
+            if (m.lost > 0.6) m.tgt = null;
+            /* notching: only radar missiles can be beamed. Hold ~90° to the missile for NOTCH_T seconds */
+            if (m.ty === 2) {
+              if (Math.abs(m.d.dot(fv)) < 0.3 && tg.sp > 140 && dist < 9000) m.nt += dt;
+              else m.nt = Math.max(0, m.nt - dt);
+              if (m.nt > NOTCH_T) {
+                m.tgt = null;
+                if (tg === P) msg("Radar lock broken: notched!");
+              }
+            }
+            if (m.tgt && tg === P && P.alive) {
+              /* last-second dodge: any cobra / thrust-vector maneuver inside the window spoofs the missile */
+              if (dodging() && m.tti < DODGE_TTI) {
+                m.tgt = null;
+                const how = P.cobraT > 0 ? "cobra" : "thrust vectoring";
+                msg("Last-second dodge: missile spoofed (" + how + ")");
+                note("YOU spoofed a missile with " + how, "#7dff9a");
+              }
+            } else if (m.tgt && tg !== P && dist < 1500 && tg.fc <= 0 && m.tti < 2.8) {
+              tg.fc = 9;
+              flareBurst(tg);
+              if (Math.random() < mtc.flareAI) m.tgt = null;
+            }
+            if (m.tgt && dist > m.pd && dist < 300) {
+              m.tgt = null;
+              if (tg === P) msg("Missile evaded");
+            }
+            m.pd = dist;
+          } else m.tgt = null;
+          if (m.s < mtc.minS) m.t = 0; /* out of energy: the missile self-destructs */
+          mp.addScaledVector(m.d, m.s * dt);
+          m.m.quaternion.setFromUnitVectors(V(0, 0, -1), m.d);
+          m.pt -= dt;
+          if (m.pt <= 0) {
+            m.pt = 0.03;
+            puff(
+              mp.clone().addScaledVector(m.d, -3),
+              5,
+              1.8,
+              10,
+              0xdddddd,
+              0.5,
+              false
+            );
+            puff(
+              mp.clone().addScaledVector(m.d, -2),
+              4,
+              0.15,
+              0,
+              0xffa040,
+              1,
+              true
+            );
+          }
+          let hh = m.t <= 0 || mp.y < TH(mp.x, mp.z);
+          if (!hh)
+            for (const v of J)
+              if (
+                canHit(m.own, v) &&
+                mp.distanceTo(v.o.position) < (v === P ? 40 : 45)
+              ) {
+                dmg(v, v === P ? 55 : 70, m.own);
+                hh = true;
+                break;
+              }
+          if (hh) {
+            boom(mp, 30);
+            scene.remove(m.m);
+            ms.splice(i, 1);
+          }
+        }
+        P.inc = null;
+        P.adv = null;
+        if (P.alive) {
+          for (const m of ms)
+            if (m.tgt === P && (!P.inc || m.tti < P.inc.tti)) P.inc = m;
+          let bm = null;
+          for (const m of ms)
+            if (m.tgt === P && m.ty === 2 && m.own !== P && (!bm || m.tti < bm.tti)) bm = m;
+          if (bm) {
+            /* perpendicular (90°) to the missile's vector, on the side that needs the smaller turn */
+            const sd = V().crossVectors(bm.d, UP),
+              rt = V(1, 0, 0).applyQuaternion(o.quaternion);
+            if (sd.lengthSq() < 1e-4) sd.copy(rt);
+            sd.normalize();
+            if (sd.dot(P.vd) < 0) sd.negate();
+            P.adv = {
+              dir: sd.dot(rt) >= 0 ? 1 : -1,
+              err: Math.acos(cl(sd.dot(P.vd), -1, 1)) * 57.3,
+              hold: Math.abs(bm.d.dot(P.vd)) < 0.3 && P.sp > 140,
+              rem: Math.max(0, NOTCH_T - bm.nt),
+              tti: bm.tti,
+            };
+          }
+        }
+        for (const a of pu) {
+          if (!a.s.visible) continue;
+          a.t += dt;
+          if (a.t >= a.l) {
+            a.s.visible = false;
+            continue;
+          }
+          a.s.position.addScaledVector(a.v, dt);
+          const z = Math.max(1, a.sz + a.g * a.t);
+          a.s.scale.set(z, z, 1);
+          a.s.material.opacity = a.op * (1 - a.t / a.l);
+        }
+        for (const m of msgs) m.l -= dt;
+        msgs = msgs.filter((m) => m.l > 0);
+        for (const n of feed) n.l -= dt;
+        while (feed.length && feed[0].l <= 0) feed.shift();
+        flash = Math.max(0, flash - dt);
+        warnT += dt;
+        /* world follows the player */
+        const sx = Math.round(pp.x / SNAP) * SNAP,
+          sz = Math.round(pp.z / SNAP) * SNAP;
+        if (sx !== terrain.position.x || sz !== terrain.position.z) {
+          terrain.position.set(sx, 0, sz);
+          rebuild();
+        }
+        water.position.set(pp.x, 0, pp.z);
+        for (const s of clouds) {
+          const dx = s.position.x - pp.x,
+            dz = s.position.z - pp.z;
+          if (dx > 12000) s.position.x -= 24000;
+          else if (dx < -12000) s.position.x += 24000;
+          if (dz > 12000) s.position.z -= 24000;
+          else if (dz < -12000) s.position.z += 24000;
+        }
+        /* camera */
+        const q = o.quaternion;
+        if (view) {
+          o.visible = false;
+          cam.fov = 75;
+          cam.position
+            .copy(pp)
+            .add(
+              V(0, 1.2 - cl(P.g - 1, -2, 8) * 0.006, -4.8).applyQuaternion(q)
+            );
+          cam.quaternion.copy(q);
+        } else {
+          o.visible = P.alive;
+          cam.fov = 70;
+          const tp = V(0, 6, 30).applyQuaternion(q).add(pp);
+          cam.position.lerp(tp, camSnap ? 1 : 1 - Math.exp(-9 * dt));
+          m4.lookAt(
+            cam.position,
+            V(0, 0, -60).applyQuaternion(q).add(pp),
+            V(0, 1, 0).applyQuaternion(q)
+          );
+          qd.setFromRotationMatrix(m4);
+          cam.quaternion.slerp(qd, camSnap ? 1 : 1 - Math.exp(-10 * dt));
+        }
+        if (P.alive) {
+          P.gst = cl(P.gst + (P.g > 5 ? (P.g - 5) * dt : -1.2 * dt), 0, 9);
+          P.neg = cl(P.neg + (P.g < -1 ? (-1 - P.g) * dt : -2 * dt), 0, 4);
+        } else {
+          P.gst = 0;
+          P.neg = 0;
+        }
+        {
+          const sh =
+            Math.max(0, P.g - 8) * 0.006 +
+            (P.alive && P.sp < 85 ? (85 - P.sp) * 0.00025 : 0);
+          if (sh > 0) {
+            cam.position.add(
+              V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(
+                sh * (view ? 0.3 : 3)
+              )
+            );
+            SK.setFromEuler(
+              new T.Euler(
+                rnd(-1, 1) * sh * 1.2,
+                rnd(-1, 1) * sh * 1.2,
+                rnd(-1, 1) * sh * 1.5
+              )
+            );
+            cam.quaternion.multiply(SK);
+          } else SK.identity();
+        }
+        cam.updateProjectionMatrix();
+        camSnap = false;
+        sky.position.copy(cam.position);
+      }
+      let it = 0;
+      function idle(dt) {
+        it += dt;
+        const pp = P.o.position;
+        cam.position.set(
+          pp.x + Math.sin(it * 0.25) * 40,
+          pp.y + 6,
+          pp.z + Math.cos(it * 0.25) * 40
+        );
+        cam.lookAt(pp);
+        sky.position.copy(cam.position);
+        water.position.set(pp.x, 0, pp.z);
+      }
+      /* ---------- HUD ---------- */
+      const hc = document.getElementById("h"),
+        g = hc.getContext("2d"),
+        dpr = Math.min(devicePixelRatio, 2),
+        LS = "letterSpacing" in g,
+        SERIF = '"Cormorant Garamond",Georgia,"Times New Roman",serif',
+        MONO = '"Share Tech Mono",Consolas,"Courier New",monospace',
+        RANKS = ["CADET", "PILOT", "ACE", "VETERAN", "LEGEND"];
+      function size() {
+        hc.width = innerWidth * dpr;
+        hc.height = innerHeight * dpr;
+        R.setSize(innerWidth, innerHeight);
+        cam.aspect = innerWidth / innerHeight;
+        cam.updateProjectionMatrix();
+        CC.aspect = cam.aspect;
+        CC.updateProjectionMatrix();
+      }
+      addEventListener("resize", size);
+      size();
+      function proj(v) {
+        const d = V().subVectors(v, cam.position);
+        if (d.dot(V(0, 0, -1).applyQuaternion(cam.quaternion)) <= 0)
+          return null;
+        const p = v.clone().project(cam);
+        return [((p.x + 1) / 2) * innerWidth, ((1 - p.y) / 2) * innerHeight];
+      }
+      const tx = (s, x, y, fo, col, al, ls) => {
+        g.font = fo;
+        g.fillStyle = col;
+        g.textAlign = al || "left";
+        if (LS) g.letterSpacing = (ls || 0) + "px";
+        g.fillText(s, x, y);
+      };
+      const fmtT = (s) =>
+        Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+      function hud() {
+        const W = innerWidth,
+          Hh = innerHeight,
+          cx = W / 2,
+          cy = Hh / 2,
+          GR = "#7dff9a",
+          RD = "#ff5a4d",
+          AM = "#ffd24a",
+          WH = "#f2f5f8",
+          DM = "rgba(222,232,242,.62)";
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        g.clearRect(0, 0, W, Hh);
+        g.shadowBlur = 0;
+        g.globalAlpha = 1;
+        if (!started) return;
+        const pp = P.o.position,
+          f = P.f,
+          hd = (Math.atan2(f.x, -f.z) * 57.3 + 360) % 360,
+          live = J.filter((e) => e.alive),
+          gl = P.g || 1;
+        {
+          const tn = cl(P.gst / 5, 0, 0.95),
+            bk = cl((P.gst - 6) / 2.5, 0, 1),
+            rd = cl(P.neg / 3, 0, 0.6);
+          if (tn > 0.02) {
+            const gr = g.createRadialGradient(
+              cx,
+              cy,
+              Hh * (0.9 - 0.75 * tn),
+              cx,
+              cy,
+              Hh * 1.1
+            );
+            gr.addColorStop(0, "rgba(15,15,15,0)");
+            gr.addColorStop(1, "rgba(15,15,15," + (0.55 + 0.4 * tn) + ")");
+            g.fillStyle = gr;
+            g.fillRect(0, 0, W, Hh);
+          }
+          if (bk > 0) {
+            g.fillStyle = "rgba(0,0,0," + bk * 0.92 + ")";
+            g.fillRect(0, 0, W, Hh);
+          }
+          if (rd > 0) {
+            g.fillStyle = "rgba(200,20,10," + rd * 0.5 + ")";
+            g.fillRect(0, 0, W, Hh);
+          }
+        }
+        if (flash > 0) {
+          g.fillStyle = "rgba(255,40,30," + flash * 0.6 + ")";
+          g.fillRect(0, 0, W, Hh);
+        }
+        g.shadowColor = "rgba(0,0,0,.75)";
+        g.shadowBlur = 5;
+        g.textBaseline = "middle";
+        g.setLineDash([]);
+        g.lineWidth = 1.6;
+        let cp = 0,
+          cro = 0;
+        if (P.alive) {
+          const cf = V(0, 0, -1).applyQuaternion(cam.quaternion),
+            cu = V(0, 1, 0).applyQuaternion(cam.quaternion),
+            cr = V(1, 0, 0).applyQuaternion(cam.quaternion);
+          cp = Math.asin(cl(cf.y, -1, 1)) * 57.3;
+          cro = Math.atan2(-cr.y, cu.y);
+        }
+        const ppd = Hh / cam.fov;
+        /* --- top left: airspace, level, feed --- */
+        const lvl = 1 + Math.floor(P.kills / 3);
+        tx("AIRSPACE · FREEROAM", 16, 18, '600 11px ' + SERIF, DM, "left", 2.5);
+        tx(
+          live.length + " flying",
+          16,
+          40,
+          'italic 500 21px ' + SERIF,
+          WH
+        );
+        tx(
+          "LEVEL " + lvl + " · " + RANKS[Math.min(4, Math.floor((lvl - 1) / 3))],
+          16,
+          72,
+          '600 11px ' + SERIF,
+          DM,
+          "left",
+          2.5
+        );
+        g.fillStyle = "rgba(255,255,255,.25)";
+        g.fillRect(16, 82, 120, 1);
+        let fyy = 104;
+        for (const n of feed) {
+          g.globalAlpha = Math.min(1, n.l);
+          g.fillStyle = n.c;
+          g.beginPath();
+          g.arc(20, fyy, 3, 0, 6.283);
+          g.fill();
+          tx(n.t, 32, fyy, 'italic 500 16px ' + SERIF, n.c);
+          fyy += 23;
+        }
+        g.globalAlpha = 1;
+        /* --- top centre: heading tape --- */
+        g.strokeStyle = "rgba(235,240,246,.85)";
+        g.lineWidth = 1.3;
+        g.save();
+        g.beginPath();
+        g.rect(cx - 300, 0, 600, 40);
+        g.clip();
+        const CARD = { 0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SW", 270: "W", 315: "NW" };
+        for (let hh = Math.floor((hd - 60) / 5) * 5; hh <= hd + 60; hh += 5) {
+          const x = cx + (hh - hd) * 5,
+            n = ((hh % 360) + 360) % 360;
+          g.beginPath();
+          g.moveTo(x, 2);
+          g.lineTo(x, n % 15 === 0 ? 14 : 8);
+          g.stroke();
+          if (CARD[n] !== undefined && Math.abs(hh - hd) > 8)
+            tx(CARD[n], x, 26, '600 12px ' + SERIF, DM, "center", 2);
+        }
+        g.restore();
+        g.strokeStyle = "#fff";
+        g.beginPath();
+        g.moveTo(cx, 0);
+        g.lineTo(cx, 24);
+        g.stroke();
+        tx(String(Math.round(hd) % 360), cx, 54, '600 26px ' + SERIF, WH, "center");
+        /* --- bounty banner --- */
+        if (B.on && B.tgt) {
+          const bt = B.tgt,
+            dnm = bt.o.position.distanceTo(pp) / NM;
+          g.font = '700 15px ' + SERIF;
+          if (LS) g.letterSpacing = "2px";
+          const nw = g.measureText(bt.name).width,
+            rest = dnm.toFixed(1) + " nm · shoot them down";
+          g.font = 'italic 500 14px ' + SERIF;
+          if (LS) g.letterSpacing = "0px";
+          const rw = g.measureText(rest).width,
+            tw = 14 + 62 + 10 + nw + 14 + 46 + 14 + rw + 10,
+            bx = cx - tw / 2,
+            by = 76;
+          g.shadowBlur = 0;
+          g.fillStyle = "rgba(8,12,18,.72)";
+          g.fillRect(bx, by, tw, 30);
+          g.strokeStyle = "rgba(255,255,255,.2)";
+          g.lineWidth = 1;
+          g.strokeRect(bx, by, tw, 30);
+          g.fillStyle = "#c62828";
+          g.fillRect(bx + 10, by + 6, 62, 18);
+          g.shadowBlur = 5;
+          tx("BOUNTY", bx + 41, by + 16, '700 10px ' + MONO, "#fff", "center", 1.5);
+          tx(bt.name, bx + 82, by + 16, '700 15px ' + SERIF, WH, "left", 2);
+          tx(fmtT(B.t), bx + 82 + nw + 14, by + 16, '600 15px ' + MONO, WH);
+          tx(rest, bx + 82 + nw + 14 + 46 + 14, by + 16, 'italic 500 14px ' + SERIF, DM);
+          tx(
+            "SPACE  GUN      F  MISSILE      X  FLARES      Z  COBRA",
+            cx,
+            120,
+            '500 11px ' + MONO,
+            DM,
+            "center"
+          );
+        } else if (P.alive)
+          tx(
+            "Press K to find a bounty",
+            cx,
+            86,
+            'italic 500 17px ' + SERIF,
+            DM,
+            "center"
+          );
+        /* --- top right: key hints --- */
+        const keyHint = (k, label, xr, y, hi) => {
+          g.font = 'italic 500 21px ' + SERIF;
+          if (LS) g.letterSpacing = "0px";
+          const lw = g.measureText(label).width;
+          g.font = '600 13px ' + MONO;
+          const bw = Math.max(26, g.measureText(k).width + 14),
+            x0 = xr - lw - 12 - bw;
+          g.strokeStyle = hi ? "#d9822b" : "rgba(255,255,255,.6)";
+          g.lineWidth = 1.2;
+          g.strokeRect(x0, y - 12, bw, 24);
+          tx(k, x0 + bw / 2, y, '600 13px ' + MONO, WH, "center");
+          tx(label, xr, y, 'italic 500 21px ' + SERIF, hi ? "#ffd9a8" : WH, "right");
+        };
+        g.shadowBlur = 0;
+        g.fillStyle = "rgba(8,10,14,.6)";
+        g.fillRect(W - 236, 8, 220, 30);
+        g.strokeStyle = B.on ? "rgba(255,255,255,.25)" : "#d9822b";
+        g.lineWidth = 1.2;
+        g.strokeRect(W - 236, 8, 220, 30);
+        g.shadowBlur = 5;
+        tx(
+          B.on ? "BOUNTY ACTIVE" : "FIND A BOUNTY",
+          W - 226,
+          23,
+          '700 13px ' + SERIF,
+          B.on ? DM : "#ffd9a8",
+          "left",
+          2
+        );
+        {
+          g.strokeStyle = B.on ? "rgba(255,255,255,.3)" : "#d9822b";
+          g.strokeRect(W - 46, 14, 20, 18);
+          tx("K", W - 36, 23, '600 12px ' + MONO, WH, "center");
+        }
+        keyHint("Z", P.cobraCd > 0 ? "cobra " + Math.ceil(P.cobraCd) + "s" : "cobra", W - 18, 64);
+        keyHint("C", "cockpit view", W - 18, 94);
+        keyHint("Tab", "scoreboard", W - 18, 124);
+        keyHint("ů", P.tv ? "thrust vector ON" : "thrust vector", W - 18, 154, P.tv);
+        /* incoming missile panel */
+        if (P.alive && P.inc) {
+          const inc = P.inc,
+            ch = flareP(inc),
+            late = inc.tti < 1.0,
+            nowF = ch > 0.75,
+            bx = W - 236,
+            by = 184,
+            bw = 220,
+            bh = 138,
+            scol = late ? RD : nowF ? GR : AM;
+          g.shadowBlur = 0;
+          g.fillStyle = "rgba(14,8,4,.8)";
+          g.fillRect(bx, by, bw, bh);
+          g.strokeStyle = "#d9822b";
+          g.lineWidth = 1.3;
+          g.strokeRect(bx, by, bw, bh);
+          g.fillStyle = "#c62828";
+          g.fillRect(bx + 12, by + 12, 66, 18);
+          g.shadowBlur = 5;
+          tx("MISSILE", bx + 45, by + 22, '700 11px ' + MONO, "#fff", "center", 1);
+          tx("· " + inc.tti.toFixed(1) + " s", bx + 88, by + 22, '600 14px ' + MONO, DM);
+          g.strokeStyle = "rgba(255,255,255,.75)";
+          g.strokeRect(bx + 12, by + 40, 28, 28);
+          tx("X", bx + 26, by + 54, '700 15px ' + MONO, WH, "center");
+          tx("FLARES", bx + 52, by + 54, '700 20px ' + MONO, WH, "left", 1);
+          tx(
+            "DECOY CHANCE " + Math.round(ch * 100) + "%",
+            bx + 12,
+            by + 82,
+            '600 12px ' + MONO,
+            scol
+          );
+          g.shadowBlur = 0;
+          g.strokeStyle = "rgba(255,255,255,.4)";
+          g.strokeRect(bx + 12, by + 92, 150, 8);
+          g.fillStyle = scol;
+          g.fillRect(bx + 12, by + 92, 150 * ch, 8);
+          g.shadowBlur = 5;
+          tx(
+            late ? "TOO LATE" : nowF ? "NOW!" : inc.tti > 2.5 ? "WAIT" : "SOON",
+            bx + 208,
+            by + 96,
+            '700 15px ' + MONO,
+            scol,
+            "right"
+          );
+          tx(
+            "Z / B dodge at 3.0 s or less · or notch 90°",
+            bx + 12,
+            by + 122,
+            'italic 500 13px ' + SERIF,
+            DM
+          );
+        }
+        /* --- left column: speed, throttle, g --- */
+        const kt = Math.round(P.sp * 1.944),
+          ft = Math.round(pp.y * 3.281);
+        tx(String(kt), 46, Hh - 340, '500 54px ' + SERIF, WH);
+        tx("KNOTS", 46, Hh - 298, '600 12px ' + SERIF, DM, "left", 3);
+        g.strokeStyle = "rgba(255,255,255,.6)";
+        g.lineWidth = 1.2;
+        g.beginPath();
+        g.arc(50, Hh - 254, 4, 0, 6.283);
+        g.stroke();
+        tx(
+          "SPD BRK  " + (P.brk ? "OPEN" : "CLOSED"),
+          62,
+          Hh - 254,
+          '600 12px ' + SERIF,
+          P.brk ? AM : DM,
+          "left",
+          3
+        );
+        g.shadowBlur = 0;
+        g.fillStyle = "rgba(255,255,255,.2)";
+        g.fillRect(46, Hh - 166, 116, 7);
+        g.fillStyle = P.thr > 0.9 ? "#ffb04a" : WH;
+        g.fillRect(46, Hh - 166, 116 * P.thr, 7);
+        g.fillStyle = "rgba(255,255,255,.7)";
+        g.fillRect(46 + 116 * 0.8, Hh - 172, 1, 19);
+        g.shadowBlur = 5;
+        tx(
+          "THROTTLE",
+          46,
+          Hh - 146,
+          '600 12px ' + SERIF,
+          DM,
+          "left",
+          3
+        );
+        tx(
+          P.thr > 0.9 ? "AB" : Math.round(P.thr * 100) + "%",
+          170,
+          Hh - 164,
+          '600 13px ' + SERIF,
+          P.thr > 0.9 ? "#ffb04a" : WH,
+          "left",
+          1
+        );
+        tx(gl.toFixed(1), 46, Hh - 106, '500 34px ' + SERIF, gl > 10 ? RD : gl > 7 ? AM : WH);
+        g.font = '500 34px ' + SERIF;
+        if (LS) g.letterSpacing = "0px";
+        const gw = g.measureText(gl.toFixed(1)).width;
+        tx("g", 46 + gw + 3, Hh - 98, 'italic 500 17px ' + SERIF, DM);
+        tx("LOAD", 46, Hh - 74, '600 12px ' + SERIF, DM, "left", 3);
+        g.beginPath();
+        g.arc(50, Hh - 48, 4, 0, 6.283);
+        g.stroke();
+        tx("GEAR UP", 62, Hh - 48, '600 12px ' + SERIF, DM, "left", 3);
+        tx(
+          "TVC " + (P.tv ? "ON · AOA " + Math.round(P.aoa * 57.3) + "°" : "OFF"),
+          46,
+          Hh - 26,
+          '600 12px ' + SERIF,
+          P.tv ? "#ffd9a8" : DM,
+          "left",
+          2
+        );
+        /* --- right column: altitude, heading, attitude ball --- */
+        tx(ft.toLocaleString("en-US"), W - 46, Hh - 160, '500 54px ' + SERIF, WH, "right");
+        tx("FEET", W - 46, Hh - 118, '600 12px ' + SERIF, DM, "right", 3);
+        tx(Math.round(hd) % 360 + "°", W - 46, Hh - 78, '500 30px ' + SERIF, WH, "right");
+        tx("HEADING", W - 46, Hh - 50, '600 12px ' + SERIF, DM, "right", 3);
+        {
+          const ax = W - 82,
+            ay = Hh - 262,
+            ar = 34;
+          g.shadowBlur = 0;
+          g.save();
+          g.beginPath();
+          g.arc(ax, ay, ar, 0, 6.283);
+          g.fillStyle = "rgba(10,14,20,.55)";
+          g.fill();
+          g.clip();
+          g.translate(ax, ay);
+          g.rotate(-cro);
+          g.translate(0, cp * 1.1);
+          g.fillStyle = "rgba(70,130,190,.35)";
+          g.fillRect(-60, -120, 120, 120);
+          g.fillStyle = "rgba(150,100,50,.4)";
+          g.fillRect(-60, 0, 120, 120);
+          g.strokeStyle = "#e3c9a0";
+          g.lineWidth = 1.6;
+          g.beginPath();
+          g.moveTo(-60, 0);
+          g.lineTo(60, 0);
+          g.stroke();
+          g.restore();
+          g.strokeStyle = "rgba(255,255,255,.55)";
+          g.lineWidth = 1.2;
+          g.beginPath();
+          g.arc(ax, ay, ar, 0, 6.283);
+          g.stroke();
+          g.strokeStyle = "#e0b060";
+          g.lineWidth = 2;
+          g.beginPath();
+          g.moveTo(ax - 18, ay);
+          g.lineTo(ax - 7, ay);
+          g.lineTo(ax - 3, ay + 5);
+          g.lineTo(ax, ay);
+          g.lineTo(ax + 3, ay + 5);
+          g.lineTo(ax + 7, ay);
+          g.lineTo(ax + 18, ay);
+          g.stroke();
+          g.shadowBlur = 5;
+        }
+        /* --- pitch ladder + flight path (kept light) --- */
+        if (P.alive) {
+          g.strokeStyle = g.fillStyle = GR;
+          g.lineWidth = 1.4;
+          g.globalAlpha = 0.85;
+          g.font = '600 13px ' + MONO;
+          if (LS) g.letterSpacing = "0px";
+          g.save();
+          g.translate(cx, cy);
+          g.rotate(-cro);
+          for (let a = -60; a <= 60; a += 10) {
+            const y = (cp - a) * ppd;
+            if (Math.abs(y) > Hh * 0.55) continue;
+            g.setLineDash(a < 0 ? [6, 6] : []);
+            g.beginPath();
+            if (a === 0) {
+              g.moveTo(-220, y);
+              g.lineTo(-50, y);
+              g.moveTo(50, y);
+              g.lineTo(220, y);
+            } else {
+              const t = a > 0 ? 9 : -9;
+              g.moveTo(-100, y + t);
+              g.lineTo(-100, y);
+              g.lineTo(-30, y);
+              g.moveTo(30, y);
+              g.lineTo(100, y);
+              g.lineTo(100, y + t);
+            }
+            g.stroke();
+            if (a) {
+              g.setLineDash([]);
+              g.textAlign = "right";
+              g.fillText(Math.abs(a), -108, y);
+              g.textAlign = "left";
+              g.fillText(Math.abs(a), 108, y);
+            }
+          }
+          g.restore();
+          g.setLineDash([]);
+          /* boresight cross where the nose points (guns), flight-path marker where the jet is really going */
+          const bo = proj(pp.clone().addScaledVector(f, 2000));
+          if (bo && P.aoa > 0.04) {
+            g.beginPath();
+            g.moveTo(bo[0] - 9, bo[1]);
+            g.lineTo(bo[0] + 9, bo[1]);
+            g.moveTo(bo[0], bo[1] - 9);
+            g.lineTo(bo[0], bo[1] + 9);
+            g.stroke();
+          }
+          const bs = proj(pp.clone().addScaledVector(P.vd, 2000));
+          if (bs) {
+            g.beginPath();
+            g.arc(bs[0], bs[1], 8, 0, 6.283);
+            g.moveTo(bs[0] - 20, bs[1]);
+            g.lineTo(bs[0] - 8, bs[1]);
+            g.moveTo(bs[0] + 8, bs[1]);
+            g.lineTo(bs[0] + 20, bs[1]);
+            g.moveTo(bs[0], bs[1] - 8);
+            g.lineTo(bs[0], bs[1] - 16);
+            g.stroke();
+          }
+          g.globalAlpha = 1;
+          g.textAlign = "center";
+          g.fillStyle = GR;
+          g.fillText(
+            "RA " + Math.round(Math.max(0, pp.y - TH(pp.x, pp.z)) * 3.281),
+            W - 82,
+            Hh - 214
+          );
+        }
+        /* --- nameplates --- */
+        for (const j of live) {
+          if (j === P || !P.alive) continue;
+          const bty = B.on && j === B.tgt,
+            dd = j.o.position.distanceTo(pp),
+            s = proj(j.o.position);
+          const on = s && s[0] > -40 && s[0] < W + 40 && s[1] > -40 && s[1] < Hh + 40;
+          if (on && dd < 10500) {
+            const col = bty ? "#ff8a7a" : j.team === 0 ? "#9fffc0" : WH,
+              sz = bty ? 7 : 5;
+            g.globalAlpha = cl(1.3 - dd / 9000, 0.45, 1);
+            g.strokeStyle = col;
+            g.lineWidth = 1.3;
+            g.beginPath();
+            g.moveTo(s[0], s[1] - sz);
+            g.lineTo(s[0] + sz, s[1]);
+            g.lineTo(s[0], s[1] + sz);
+            g.lineTo(s[0] - sz, s[1]);
+            g.closePath();
+            g.stroke();
+            g.font = '700 12px ' + SERIF;
+            if (LS) g.letterSpacing = "2px";
+            const nw = g.measureText(j.name).width;
+            g.font = '500 10px ' + SERIF;
+            const lvs = "LV " + j.lv,
+              lw = g.measureText(lvs).width,
+              x0 = s[0] - (nw + 8 + lw) / 2;
+            tx(j.name, x0, s[1] - 26, '700 12px ' + SERIF, col, "left", 2);
+            tx(lvs, x0 + nw + 8, s[1] - 26, '500 10px ' + SERIF, col, "left", 1);
+            tx(
+              j.type + " · " + (dd / NM).toFixed(1) + " nm",
+              s[0],
+              s[1] - 13,
+              'italic 500 12px ' + SERIF,
+              DM,
+              "center"
+            );
+            if (bty) {
+              g.shadowBlur = 0;
+              g.fillStyle = "#c62828";
+              g.fillRect(s[0] - 28, s[1] + 12, 56, 15);
+              g.shadowBlur = 5;
+              tx("BOUNTY", s[0], s[1] + 20, '700 10px ' + MONO, "#fff", "center", 1);
+            }
+            g.globalAlpha = 1;
+          } else if (bty) {
+            const lv = j.o.position
+                .clone()
+                .sub(cam.position)
+                .applyQuaternion(cam.quaternion.clone().invert()),
+              a = Math.atan2(-lv.y, lv.x),
+              RR = Math.min(W, Hh) * 0.4;
+            g.save();
+            g.translate(cx + Math.cos(a) * RR, cy + Math.sin(a) * RR);
+            g.rotate(a);
+            g.fillStyle = RD;
+            g.beginPath();
+            g.moveTo(10, 0);
+            g.lineTo(-6, -7);
+            g.lineTo(-6, 7);
+            g.fill();
+            g.restore();
+          }
+        }
+        /* --- dogfight designator: green outline --- */
+        if (P.alive && B.on && B.tgt && B.tgt.alive) {
+          const bt = B.tgt,
+            s = proj(bt.o.position);
+          if (s && s[0] > 0 && s[0] < W && s[1] > 0 && s[1] < Hh) {
+            const d = bt.o.position.distanceTo(pp),
+              los = V().subVectors(bt.o.position, pp).normalize(),
+              cls =
+                P.vd
+                  .clone()
+                  .multiplyScalar(P.sp)
+                  .sub(bt.f.clone().multiplyScalar(bt.sp))
+                  .dot(los) * 1.944,
+              r = 34,
+              q = 46,
+              L = 13;
+            g.strokeStyle = GR;
+            g.lineWidth = 2;
+            g.beginPath();
+            g.arc(s[0], s[1], r, 0, 6.283);
+            g.stroke();
+            g.beginPath();
+            for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+              g.moveTo(s[0] + sx * q, s[1] + sy * (q - L));
+              g.lineTo(s[0] + sx * q, s[1] + sy * q);
+              g.lineTo(s[0] + sx * (q - L), s[1] + sy * q);
+            }
+            g.stroke();
+            g.beginPath();
+            g.moveTo(s[0], s[1] - 8);
+            g.lineTo(s[0] + 8, s[1]);
+            g.lineTo(s[0], s[1] + 8);
+            g.lineTo(s[0] - 8, s[1]);
+            g.closePath();
+            g.stroke();
+            tx((d / NM).toFixed(1) + " NM", s[0] + q + 12, s[1] - 12, '600 22px ' + MONO, GR);
+            tx(Math.round(cls) + " Vc", s[0] + q + 12, s[1] + 14, '600 22px ' + MONO, GR);
+            if (P.inc)
+              tx(P.inc.tti.toFixed(1) + " s", s[0] - q - 12, s[1], '600 22px ' + MONO, RD, "right");
+            if (P.lock === bt) {
+              g.strokeStyle = P.lockT > 1.2 ? RD : AM;
+              g.beginPath();
+              g.arc(s[0], s[1], r + 8, -1.57, -1.57 + 6.283 * cl(P.lockT / 1.2, 0, 1));
+              g.stroke();
+            }
+            const solution = d < 1300 && f.dot(los) > 0.985;
+            if (P.lock === bt && P.lockT > 1.2)
+              tx("LOCK", s[0], s[1] + q + 36, '700 24px ' + MONO, RD, "center", 6);
+            else if (solution)
+              tx("SHOOT", s[0], s[1] + q + 36, '700 28px ' + MONO, GR, "center", 8);
+            if (d < 2200) {
+              const lead = proj(
+                bt.o.position
+                  .clone()
+                  .addScaledVector(bt.f, (bt.sp * d) / (1300 + P.sp))
+              );
+              if (lead) {
+                g.strokeStyle = AM;
+                g.lineWidth = 1.5;
+                g.beginPath();
+                g.arc(lead[0], lead[1], 12, 0, 6.283);
+                g.stroke();
+              }
+            }
+          }
+        }
+        /* --- radar --- */
+        {
+          const rx = 250,
+            ry = Hh - 100,
+            rr = 64;
+          g.strokeStyle = "rgba(125,255,154,.55)";
+          g.lineWidth = 1.3;
+          g.beginPath();
+          g.arc(rx, ry, rr, 0, 6.283);
+          g.stroke();
+          g.beginPath();
+          g.arc(rx, ry, rr / 2, 0, 6.283);
+          g.stroke();
+          tx("8 km", rx, ry + rr + 14, '500 11px ' + MONO, DM, "center");
+          const sn = Math.sin(hd / 57.3),
+            cs = Math.cos(hd / 57.3),
+            dot = (p, c, big) => {
+              const dx = p.x - pp.x,
+                dz = p.z - pp.z,
+                a = dx * cs - dz * sn,
+                b = -dx * sn - dz * cs,
+                k = rr / 8000;
+              let X = a * k,
+                Y = -b * k;
+              const l = Math.hypot(X, Y);
+              if (l > rr) {
+                X *= rr / l;
+                Y *= rr / l;
+              }
+              g.fillStyle = c;
+              g.beginPath();
+              g.arc(rx + X, ry + Y, big ? 4.5 : 3.2, 0, 6.283);
+              g.fill();
+            };
+          if (P.alive) {
+            for (const e of live)
+              if (e !== P) dot(e.o.position, e.team ? RD : GR, B.on && e === B.tgt);
+            for (const m of ms) if (m.tgt === P) dot(m.m.position, "#ffb04a");
+            g.fillStyle = "#fff";
+            g.beginPath();
+            g.moveTo(rx, ry - 6);
+            g.lineTo(rx - 4, ry + 4);
+            g.lineTo(rx + 4, ry + 4);
+            g.fill();
+          }
+        }
+        /* --- bottom centre: ammo, hull, hints --- */
+        g.shadowBlur = 0;
+        g.fillStyle = "rgba(255,255,255,.2)";
+        g.fillRect(cx - 70, Hh - 82, 140, 5);
+        g.fillStyle = P.hp < 35 ? RD : WH;
+        g.fillRect(cx - 70, Hh - 82, 140 * cl(P.hp / 100, 0, 1), 5);
+        g.shadowBlur = 5;
+        tx(
+          "GUN " + Math.floor(P.gun) + " · IR " + P.am[1] + " · RDR " + P.am[2] + " · FLR " + P.fl,
+          cx,
+          Hh - 58,
+          '600 17px ' + MONO,
+          "#9fffb8",
+          "center",
+          1
+        );
+        tx(
+          "KILLS " + P.kills + " · ASSISTS " + P.assists + " · BOUNTIES " + P.bounties,
+          cx,
+          Hh - 34,
+          '500 12px ' + MONO,
+          DM,
+          "center",
+          1
+        );
+        /* --- weapon selector (bottom centre, keys 1 / 2) --- */
+        if (P.alive) {
+          const wy0 = Hh - 132,
+            bw = 168,
+            bh = 42;
+          g.shadowBlur = 0;
+          for (let t = 1; t <= 2; t++) {
+            const x0 = t === 1 ? cx - bw - 6 : cx + 6,
+              sel = P.wt === t,
+              c = MT[t],
+              tc = sel ? "#ffd9a8" : WH;
+            g.fillStyle = sel ? "rgba(60,36,8,.82)" : "rgba(8,12,18,.6)";
+            g.fillRect(x0, wy0, bw, bh);
+            g.strokeStyle = sel ? "#d9822b" : "rgba(255,255,255,.25)";
+            g.lineWidth = sel ? 2 : 1;
+            g.strokeRect(x0, wy0, bw, bh);
+            g.strokeStyle = sel ? "#ffd9a8" : "rgba(255,255,255,.5)";
+            g.lineWidth = 1.2;
+            g.strokeRect(x0 + 8, wy0 + 9, 22, 24);
+            tx(String(t), x0 + 19, wy0 + 21, '700 15px ' + MONO, tc, "center");
+            tx(c.tag, x0 + 40, wy0 + 14, '700 12px ' + MONO, tc, "left", 1);
+            tx(c.sub, x0 + 40, wy0 + 31, '500 9px ' + MONO, DM, "left", 0.5);
+            tx("x" + P.am[t], x0 + bw - 10, wy0 + 21, '700 18px ' + MONO, P.am[t] > 0 ? tc : RD, "right");
+          }
+          const lp = P.lock ? cl(P.lockT / MT[P.wt].lock, 0, 1) : 0;
+          g.fillStyle = "rgba(255,255,255,.2)";
+          g.fillRect(cx - bw - 6, wy0 + bh + 3, bw * 2 + 12, 3);
+          g.fillStyle = lp >= 1 ? GR : AM;
+          g.fillRect(cx - bw - 6, wy0 + bh + 3, (bw * 2 + 12) * lp, 3);
+          g.shadowBlur = 5;
+        }
+        if (hintT < 20 && P.alive) {
+          const hy = Hh - 225,
+            kb = (k, y) => {
+              g.strokeStyle = "rgba(255,255,255,.6)";
+              g.lineWidth = 1.2;
+              g.strokeRect(cx - 160, y - 15, 92, 30);
+              tx(k, cx - 114, y, '600 14px ' + MONO, WH, "center");
+            };
+          g.globalAlpha = cl(2 - hintT / 10, 0, 1);
+          kb("L SHIFT", hy);
+          kb("R SHIFT", hy + 38);
+          tx("throttle up", cx - 56, hy, 'italic 500 26px ' + SERIF, WH);
+          tx("throttle down", cx - 56, hy + 38, 'italic 500 26px ' + SERIF, WH);
+          g.globalAlpha = 1;
+        }
+        /* --- warnings --- */
+        const blink = Math.floor(warnT * 4) % 2 === 0;
+        if (P.alive) {
+          if (P.inc) {
+            if (blink)
+              tx(P.inc.ty === 2 ? "RADAR MISSILE" : "MISSILE", cx, 150, '700 42px ' + MONO, RD, "center", 14);
+            tx(
+              "IMPACT " + P.inc.tti.toFixed(1) + " s",
+              cx,
+              186,
+              '700 22px ' + MONO,
+              flareP(P.inc) > 0.75 ? GR : AM,
+              "center",
+              3
+            );
+          }
+          /* evasion advisor: notch a radar missile (hold 90° to it) + last-second dodge window */
+          {
+            const ay = cy + 120;
+            if (P.adv) {
+              const A = P.adv,
+                col = A.hold ? GR : AM,
+                d = A.dir,
+                ax = cx - 112;
+              g.shadowBlur = 0;
+              g.fillStyle = "rgba(8,12,18,.72)";
+              g.fillRect(cx - 170, ay - 38, 340, 76);
+              g.strokeStyle = col;
+              g.lineWidth = 1.5;
+              g.strokeRect(cx - 170, ay - 38, 340, 76);
+              g.fillStyle = col;
+              g.beginPath();
+              g.moveTo(ax + d * 30, ay);
+              g.lineTo(ax + d * 10, ay - 17);
+              g.lineTo(ax + d * 10, ay - 6);
+              g.lineTo(ax - d * 30, ay - 6);
+              g.lineTo(ax - d * 30, ay + 6);
+              g.lineTo(ax + d * 10, ay + 6);
+              g.lineTo(ax + d * 10, ay + 17);
+              g.closePath();
+              g.fill();
+              g.shadowBlur = 5;
+              tx("RADAR LOCK · NOTCH 90°", cx - 62, ay - 25, '600 10px ' + MONO, DM, "left", 1);
+              tx("TURN " + (d < 0 ? "LEFT" : "RIGHT"), cx - 62, ay - 5, '700 18px ' + MONO, col, "left", 2);
+              tx(
+                (A.hold ? "HOLD " : "BREAK IN ") + A.rem.toFixed(1) + " s",
+                cx - 62,
+                ay + 21,
+                '700 20px ' + MONO,
+                col,
+                "left",
+                1
+              );
+              tx(A.hold ? "ON COURSE" : Math.round(A.err) + "° off", cx + 160, ay + 21, '600 11px ' + MONO, col, "right");
+            }
+            if (P.inc && P.inc.tti < DODGE_TTI && blink)
+              tx(
+                "DODGE NOW · Z COBRA / B TVC",
+                cx,
+                P.adv ? ay + 56 : ay,
+                '700 16px ' + MONO,
+                GR,
+                "center",
+                2
+              );
+          }
+          const a = pp.clone().addScaledVector(f, P.sp * 3);
+          if (a.y < TH(a.x, a.z) + 120 && blink)
+            tx("PULL UP", cx, 224, '700 26px ' + MONO, RD, "center", 6);
+          else if (P.sp < 85 && blink)
+            tx("STALL", cx, 224, '700 26px ' + MONO, RD, "center", 6);
+          if (P.spinF > 0.3 && blink)
+            tx("SPIN", cx, 262, '700 26px ' + MONO, RD, "center", 6);
+          else if (P.g > (P.tv ? P.gLim : 12) * 0.875 && blink)
+            tx("OVERSTRESS", cx, 262, '700 26px ' + MONO, RD, "center", 6);
+          if (P.wing) tx("WING LOST", cx, 300, '700 22px ' + MONO, RD, "center", 5);
+        }
+        g.shadowBlur = 5;
+        msgs.forEach((m, i) =>
+          tx(m.t, cx, Hh - 200 + i * 24 - (hintT < 20 ? 60 : 0), '600 18px ' + SERIF, WH, "center")
+        );
+        /* --- scoreboard (hold Tab) --- */
+        if (keys.Tab) {
+          const rows = [...J].sort(
+              (a, b) =>
+                b.kills - a.kills || b.assists - a.assists || a.deaths - b.deaths
+            ),
+            pw = Math.min(700, W - 40),
+            px = cx - pw / 2,
+            ph = 92 + rows.length * 30,
+            py = Math.max(50, cy - ph / 2),
+            cols = [0.07, 0.4, 0.62, 0.7, 0.78, 0.9];
+          g.shadowBlur = 0;
+          g.fillStyle = "rgba(4,8,14,.86)";
+          g.fillRect(px, py, pw, ph);
+          g.strokeStyle = "rgba(255,255,255,.25)";
+          g.lineWidth = 1;
+          g.strokeRect(px, py, pw, ph);
+          tx("SCOREBOARD", cx, py + 26, '700 18px ' + SERIF, WH, "center", 5);
+          const hdr = ["PILOT", "AIRCRAFT", "KILLS", "ASSISTS", "DEATHS", "G"];
+          hdr.forEach((h, i) =>
+            tx(h, px + pw * cols[i], py + 58, '600 11px ' + SERIF, DM, i < 2 ? "left" : "center", 2)
+          );
+          g.fillStyle = "rgba(255,255,255,.2)";
+          g.fillRect(px + 14, py + 68, pw - 28, 1);
+          rows.forEach((j, i) => {
+            const y = py + 90 + i * 30,
+              dim = j.alive ? 1 : 0.45;
+            if (j === P) {
+              g.fillStyle = "rgba(125,255,154,.12)";
+              g.fillRect(px + 8, y - 14, pw - 16, 28);
+            }
+            g.globalAlpha = dim;
+            g.fillStyle = j.team ? "#ff7a6a" : "#7dff9a";
+            g.beginPath();
+            g.arc(px + pw * cols[0] - 14, y, 4, 0, 6.283);
+            g.fill();
+            tx(j.name + (B.on && j === B.tgt ? "  · BOUNTY" : ""), px + pw * cols[0], y, '700 15px ' + SERIF, WH, "left", 1.5);
+            tx(j.type, px + pw * cols[1], y, 'italic 500 15px ' + SERIF, DM);
+            tx(String(j.kills), px + pw * cols[2], y, '600 16px ' + MONO, WH, "center");
+            tx(String(j.assists), px + pw * cols[3], y, '600 16px ' + MONO, WH, "center");
+            tx(String(j.deaths), px + pw * cols[4], y, '600 16px ' + MONO, WH, "center");
+            tx(j.alive ? j.g.toFixed(1) : "-", px + pw * cols[5], y, '600 16px ' + MONO, j.g > 6 ? RD : j.g > 4 ? AM : WH, "center");
+            g.globalAlpha = 1;
+          });
+        }
+        g.shadowBlur = 0;
+      }
+      /* ---------- boot ---------- */
+      terrain.position.set(0, 0, 0);
+      rebuild();
+      document.getElementById("go").onclick = () => {
+        document.getElementById("menu").style.display = "none";
+        started = true;
+        hintT = 0;
+        respawn();
+        P.o.position.set(0, 2400, 0);
+        P.o.quaternion.identity();
+        P.f = fw(P.o.quaternion);
+        P.vd.copy(P.f);
+        for (const e of AIS) spawnA(e, true);
+        note("Allies: " + ALLY_N.join(", "), "#8fe3a8");
+        note("Press K to find a bounty", "#ffd24a");
+      };
+      let last = performance.now();
+      (function loop(now) {
+        requestAnimationFrame(loop);
+        const dt = Math.min((now - last) / 1000, 0.05);
+        last = now;
+        if (started) step(dt);
+        else idle(dt);
+        R.autoClear = true;
+        R.render(scene, cam);
+        if (started && view) {
+          cockUpdate();
+          R.autoClear = false;
+          R.clearDepth();
+          R.render(CS, CC);
+          R.autoClear = true;
+        }
+        hud();
+      })(last);
+    </script>
+  </body>
+</html>
