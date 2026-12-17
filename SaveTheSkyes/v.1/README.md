@@ -1,57 +1,77 @@
-# Save The Skyes – Verze 1 (v1.0)
+# Viper Freeroam — Verze 1.0
 
-Podrobná dokumentace k první verzi projektu **Save The Skyes**. Tato verze je řešena jako čisté HTML bez složité adresářové struktury, frameworků nebo nutnosti instalovat balíčky. Slouží jako výchozí funkční prototyp, jehož hlavním úkolem je ověřit základní myšlenku, hlavní princip fungování a jádro projektu před dalším rozvojem v následujících verzích.
+> První doložená verze projektu **Save The Skyes**. Herní stránka se v samotném rozhraní jmenuje **Viper Freeroam**.
 
-## O první verzi (v1.0)
+## Přehled
 
-Verze `v1.0` představuje první ucelený funkční základ projektu. Zaměřuje se na to, aby šlo projekt snadno otevřít přímo v prohlížeči, otestovat základní interakci a ověřit hlavní smyčku fungování. Pokročilejší funkce, hlubší nastavení, trvalé ukládání stavu nebo rozdělení do více souborů jsou v této fázi buď vynechány, nebo řešeny jen v nejzákladnější podobě.
+V1 je základní prototyp letecké akční hry běžící přímo v prohlížeči. Hráč pilotuje proudový letoun v otevřeném prostoru, může manévrovat, bojovat proti AI stíhačkám a zkoušet, jak dlouho v souboji vydrží. Úvodní obrazovka výslovně popisuje režim jako volné létání bez misí.
 
-### Hlavní cíle v1.0
+Projekt je dodán jako jediný HTML soubor. V něm jsou společně obsaženy struktura stránky, styly i herní skripty; není potřeba instalovat balíčky ani spouštět samostatný server.
 
-* Ověřit základní princip fungování projektu přímo ve webovém prohlížeči.
-* Vytvořit přehledný a snadno spustitelný základ v čistém HTML, na který lze navázat v dalších verzích.
-* Zprovoznit základní interakci (vstup, zpracování logiky a výstup).
+## Funkce a obsah
 
-## Co v1.0 obsahuje
+### Létání a ovládání
+- Řízení náklonu nosu letadla (pitch) pomocí **W/S**.
+- Náklon křídel (roll) pomocí **A/D**.
+- Směrové řízení (yaw) pomocí **Q/E** nebo šipek **←/→**.
+- Změna tahu pomocí **Shift** a **Right Alt**, případně šipek **↑/↓**.
+- Přídavné spalování při nastavení tahu na maximum.
+- Vzdušná brzda při držení **V**.
 
-* **Základní logika:** Jádro projektu zajišťující hlavní běh, pravidla nebo interakci v rámci HTML stránky.
-* **Minimální rozhraní:** Jednoduché rozhraní v prohlížeči zaměřené na přehlednost a testování základních funkcí.
-* **Základní cyklus:** Spuštění, průběh a ukončení či restart základního scénáře.
+### Souboj
+- Palubní kanón: **Space**.
+- Řízená střela: **F**; pro zaměření je třeba držet protivníka blízko středu obrazovky.
+- Obranné světlice: **X**.
+- AI protivníci, jejich chování v souboji a možnost poškození či zničení letounu.
+- Opětovné nasazení / respawn: **R**.
 
-## Omezení a známé nedostatky v1.0
+### Kamera a gamepad
+- **C** přepíná kameru mezi pohledem za letadlem a pohledem z první osoby.
+- Hra obsahuje základní podporu gamepadu: levá páčka pro řízení, pravá páčka pro yaw, triggery a tlačítka pro střelbu, střely, světlice, brzdu a kameru; D-pad ovládá tah.
 
-Protože jde o první verzi v čistém HTML, je třeba počítat s určitými omezeními:
+## Update log
 
-* **Chybí trvalé ukládání:** Po obnovení nebo zavření stránky se aktuální stav neukládá.
-* **Jednodušší ošetření chyb:** Výjimečné stavy nebo neobvyklé vstupy nemusí být zpracovány pokročilým způsobem.
-* **Zatím žádné pokročilé nastavení:** Chybí detailní konfigurace, další režimy nebo rozšířený obsah.
-* **Vše na jednom místě v čistém HTML:** Zatím bez rozdělení do dalších složek nebo samostatných modulů.
+### V1.0 — První vydání
 
-## Požadavky a instalace
+První verze je výchozím bodem historie projektu, takže zde není předchozí verze, se kterou by šlo změny porovnat.
 
-Pro spuštění verze `v1.0` není potřeba nic instalovat ani nastavovat žádný server nebo balíčkovací nástroj:
+- Vytvořen základ otevřeného režimu **Freeroam** bez misí.
+- Přidáno základní řízení letounu ve třech osách a regulace tahu.
+- Doplněno přídavné spalování a vzdušná brzda.
+- Implementována střelba z kanónu a zaměřování / odpalování střel.
+- Přidány obranné světlice a AI stíhačky jako protivníci.
+- Doplněny pohledy kamery a možnost návratu do hry po vyřazení.
+- Základní ovládání klávesnicí a gamepadem.
 
-* **Webový prohlížeč:** Jakýkoli moderní prohlížeč (např. Chrome, Edge, Firefox, Safari).
-* **HTML soubor:** Samotný HTML soubor verze `v1.0` (např. `index.html`).
+## Ovládání — rychlá reference
 
-## Spuštění a použití verze v1.0
+| Akce | Ovládání |
+|---|---|
+| Pitch | W / S |
+| Roll | A / D |
+| Yaw | Q / E nebo ← / → |
+| Tah | Shift / Right Alt nebo ↑ / ↓ |
+| Kanón | Space |
+| Střela | F |
+| Světlice | X |
+| Vzdušná brzda | držet V |
+| Kamera | C |
+| Respawn | R |
 
-1. Otevřete HTML soubor verze `v1.0`.
-2. Poklikejte na něj (nebo jej přetáhněte do okna webového prohlížeče).
-3. Stránka se ihned načte a je připravena k použití.
+## Spuštění
 
-### Jak verzi v1.0 používat a testovat
+1. Otevři `save-the-skyes.html` ve složce `v.1`.
+2. Soubor otevři v moderním webovém prohlížeči (Chrome, Edge, Firefox nebo Safari).
+3. Na úvodní obrazovce zvol **Take off**.
 
-1. Otevřete HTML soubor v prohlížeči.
-2. Vyzkoušejte základní ovládání nebo hlavní scénář od začátku do konce.
-3. Sledujte chování základní logiky, výstupy a případné situace, které bude vhodné upravit v dalších verzích.
+## Struktura
 
-## Struktura projektu (v1.0)
+```text
+v.1/
+├── README.md
+└── save-the-skyes.html
+```
 
-Verze `v1.0` nemá žádnou složitou strukturu – vše je řešeno v čistém HTML:
+## Poznámky k verzi
 
-- `save-the-skyes.html` – celý základ první verze na jednom místě.
-
-## Navazování na další verze
-
-Verze `v1.0` slouží jako výchozí bod pro další iterace. V navazujících verzích lze postupně přidávat nové funkce, vylepšovat rozhraní, zpřesňovat logiku a rozšiřovat možnosti projektu na základě zkušeností z testování této první verze.
+V1 je prototyp s jedním volným herním režimem. Pozdější prvky jako wingmani, bounty souboje, pokročilé řízení tahu, stall simulace, výběr různých typů střel a radarové maskování terénem zde ještě nejsou doloženy.
